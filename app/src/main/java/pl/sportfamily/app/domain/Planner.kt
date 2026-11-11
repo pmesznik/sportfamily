@@ -57,6 +57,10 @@ data class Occurrence(
     val alsoTake: String = "",
     /** Transport nie dotyczy tego terminu (seria albo zmiana na ten dzień). */
     val noTransport: Boolean = false,
+    /** Zawiezienie nie dotyczy (wybrano "Nie dotyczy" przy Zawozi). */
+    val dropOffNA: Boolean = false,
+    /** Odbiór nie dotyczy (wybrano "Nie dotyczy" przy Odbiera). */
+    val pickUpNA: Boolean = false,
     /** Dziecko jest już na miejscu po poprzednich zajęciach w tym samym miejscu (nazwa tamtych zajęć). */
     val stayFrom: String? = null,
     /** Dziecko zostaje na miejscu na kolejne zajęcia w tym samym miejscu (nazwa tamtych zajęć). */
@@ -68,13 +72,13 @@ data class Occurrence(
 
     /** Godzina wyjazdu: start minus dojazd minus zapas. Brak, gdy dojazd nieustawiony. */
     val departure: LocalDateTime?
-        get() = if (event.travelMinutes > 0 && !event.allDay && stayFrom == null && !noTransport)
+        get() = if (event.travelMinutes > 0 && !event.allDay && stayFrom == null && !noTransport && !dropOffNA)
             start.minusMinutes((event.travelMinutes + event.bufferMinutes).toLong()) else null
 
     val checklistDone: Int get() = checklist.count { it.id in checkedIds }
     /** Czy trzeba kogoś do zawiezienia / odbioru: nie, gdy dziecko zostaje w tym samym miejscu na kolejne zajęcia. */
-    val needsDropOff: Boolean get() = needsTransport && stayFrom == null
-    val needsPickUp: Boolean get() = needsTransport && stayFor == null
+    val needsDropOff: Boolean get() = needsTransport && stayFrom == null && !dropOffNA
+    val needsPickUp: Boolean get() = needsTransport && stayFor == null && !pickUpNA
     val needsTransport: Boolean
         get() = !noTransport && (event.travelMinutes > 0 || event.placeName.isNotBlank()) && !event.allDay && event.category != Category.SCHOOL
 
@@ -125,6 +129,7 @@ object Planner {
         val rulesByEvent = data.dayRules.groupBy { it.eventId }.mapValues { (_, l) -> l.associateBy { it.weekday } }
         val overrides = data.overrides.associateBy { it.eventId to it.day }
         // Pierwsza ustawiona wartość wygrywa: zmiana terminu, potem dzień tygodnia, potem seria. NOBODY = nikt.
+        fun isNA(vararg ids: Long?): Boolean = ids.firstOrNull { it != null } == pl.sportfamily.app.data.NOBODY
         fun person(vararg ids: Long?): Person? {
             val id = ids.firstOrNull { it != null } ?: return null
             return if (id == pl.sportfamily.app.data.NOBODY) null else personById[id]
@@ -172,6 +177,8 @@ object Planner {
                     dayRule = rule,
                     alsoTake = (ov?.alsoTake ?: e.alsoTake).trim(),
                     noTransport = ov?.noTransport ?: e.noTransport,
+                    dropOffNA = isNA(ov?.dropOffPersonId, rule?.dropOffPersonId, e.dropOffPersonId),
+                    pickUpNA = isNA(ov?.pickUpPersonId, rule?.pickUpPersonId, e.pickUpPersonId),
                 )
             }
         }.sortedWith(compareBy<Occurrence>({ !it.allDay }, { it.start }, { it.event.title }))

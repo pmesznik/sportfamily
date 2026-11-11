@@ -11,6 +11,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Column
+import pl.sportfamily.app.data.NOBODY
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -404,8 +405,14 @@ fun EditEventScreen(
                 SectionHeader(if (repeatDays != 0) "Kto wiezie (domyślnie)" else "Kto wiezie")
                 NotApplicableRow(noTransport, "Zajęcia w domu, online albo dziecko idzie samo") { noTransport = it }
                 if (!noTransport) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PersonDropdown("Zawozi", dropOff, data, Modifier.weight(1f)) { dropOff = it }
-                    PersonDropdown("Odbiera", pickUp, data, Modifier.weight(1f)) { pickUp = it }
+                    Column(Modifier.weight(1f)) {
+                        PersonDropdown("Zawozi", dropOff, data, Modifier.fillMaxWidth()) { dropOff = it }
+                        NotApplicableChip(dropOff == NOBODY, "Nie dotyczy: nie trzeba zawozić") { dropOff = if (it) NOBODY else null }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        PersonDropdown("Odbiera", pickUp, data, Modifier.fillMaxWidth()) { pickUp = it }
+                        NotApplicableChip(pickUp == NOBODY, "Nie dotyczy: nie trzeba odbierać") { pickUp = if (it) NOBODY else null }
+                    }
                 }
             }
 
@@ -552,7 +559,7 @@ private fun PersonDropdown(label: String, selected: Long?, data: PlannerData, mo
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }, modifier = modifier) {
         OutlinedTextField(
-            value = data.persons.firstOrNull { it.id == selected }?.name ?: "nikt",
+            value = if (selected == NOBODY) "Nie dotyczy" else data.persons.firstOrNull { it.id == selected }?.name ?: "nie wybrano",
             onValueChange = {},
             readOnly = true,
             label = { Text(label) },
@@ -560,7 +567,8 @@ private fun PersonDropdown(label: String, selected: Long?, data: PlannerData, mo
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("nikt") }, onClick = { onSelect(null); open = false })
+            DropdownMenuItem(text = { Text("Nie wybrano") }, onClick = { onSelect(null); open = false })
+            DropdownMenuItem(text = { Text("Nie dotyczy") }, onClick = { onSelect(NOBODY); open = false })
             data.persons.forEach { p -> DropdownMenuItem(text = { Text(p.name) }, onClick = { onSelect(p.id); open = false }) }
         }
     }

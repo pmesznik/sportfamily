@@ -183,8 +183,8 @@ fun EventDetailScreen(
                                 if (occ.changedThisDay && !occ.event.noTransport) "Tylko w tym dniu: bez wyjazdu i przypomnień o przewozie."
                                 else "Bez wyjazdu, przypomnień i ostrzeżeń o przewozie.")
                         } else {
-                            if (occ.stayFrom == null) TransportRow("Tam", occ.dropOff, occ.departure?.hm()?.let { "wyjazd $it" }, warn = occ.needsDropOff)
-                            if (occ.stayFor == null) TransportRow("Powrót", occ.pickUp, "odbiór ${occ.end.hm()}", warn = occ.needsPickUp)
+                            if (occ.stayFrom == null) TransportRow("Tam", occ.dropOff, occ.departure?.hm()?.let { "wyjazd $it" }, warn = occ.needsDropOff, notApplicable = occ.dropOffNA)
+                            if (occ.stayFor == null) TransportRow("Powrót", occ.pickUp, "odbiór ${occ.end.hm()}", warn = occ.needsPickUp, notApplicable = occ.pickUpNA)
                         }
                         if (occ.alsoTake.isNotBlank()) Detail(AppIcons.zabierzTez, "Zabierz też: ${occ.alsoTake}", null)
                         if (repeating && data.persons.isNotEmpty()) {
@@ -363,7 +363,7 @@ private fun Detail(icon: androidx.compose.ui.graphics.vector.ImageVector, title:
 
 @Composable
 /** [warn]: brak osoby to problem (zajęcia z dojazdem). Gdy przewóz nie jest wymagany, np. do szkoły, bez czerwieni. */
-private fun TransportRow(label: String, person: pl.sportfamily.app.data.Person?, sub: String?, warn: Boolean = true) {
+private fun TransportRow(label: String, person: pl.sportfamily.app.data.Person?, sub: String?, warn: Boolean = true, notApplicable: Boolean = false) {
     val sf = Sf.colors
     val context = androidx.compose.ui.platform.LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -371,7 +371,7 @@ private fun TransportRow(label: String, person: pl.sportfamily.app.data.Person?,
         IconBadge(AppIcons.transport, if (bad) sf.error else sf.brand)
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text(
-                "$label: " + (person?.name ?: if (warn) "nikt nie przypisany" else "nie ustawiono"),
+                "$label: " + (person?.name ?: if (notApplicable) "nie dotyczy" else if (warn) "nikt nie przypisany" else "nie ustawiono"),
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = if (bad) sf.error.onContainer else if (person == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )

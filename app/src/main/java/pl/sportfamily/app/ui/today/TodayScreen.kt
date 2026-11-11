@@ -279,16 +279,16 @@ private fun HeroCard(o: Occurrence, now: LocalDateTime, onOpen: () -> Unit, onTo
             if (o.stayFrom != null || o.stayFor != null) {
                 InfoRow(
                     AppIcons.transport,
-                    if (o.stayFrom != null) "Bez dojazdu: już na miejscu po ${o.stayFrom}" else "Wiezie: " + (o.dropOff?.name ?: "nieprzypisane"),
+                    if (o.stayFrom != null) "Bez dojazdu: już na miejscu po ${o.stayFrom}" else "Wiezie: " + (o.dropOff?.name ?: if (o.dropOffNA) "nie dotyczy" else "nieprzypisane"),
                     if (o.stayFor != null) "Zostaje na miejscu na ${o.stayFor}, bez odbioru" else o.pickUp?.let { "Odbiera: ${it.name}, ${o.end.hm()}" },
                     warn = o.needsDropOff && o.dropOff == null,
                 )
             } else if (o.needsTransport || o.dropOff != null || o.pickUp != null) {
                 InfoRow(
                     AppIcons.transport,
-                    "Wiezie: " + (o.dropOff?.name ?: "nieprzypisane"),
+                    "Wiezie: " + (o.dropOff?.name ?: if (o.dropOffNA) "nie dotyczy" else "nieprzypisane"),
                     o.pickUp?.let { "Odbiera: ${it.name}, ${o.end.hm()}" },
-                    warn = o.needsTransport && o.dropOff == null,
+                    warn = o.needsDropOff && o.dropOff == null,
                 )
             }
         }

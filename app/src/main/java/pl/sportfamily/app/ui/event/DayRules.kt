@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,17 +44,17 @@ val WeekdayLong = listOf("Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piąt
 /** Nazwa osoby: id z ustawień dnia (null = domyślna [fallback], NOBODY = nikt). */
 fun personName(persons: List<Person>, id: Long?, fallback: Long?): String {
     val eff = id ?: fallback
-    return if (eff == null || eff == NOBODY) "nikt" else persons.firstOrNull { it.id == eff }?.name ?: "nikt"
+    return if (eff == NOBODY) "nie dotyczy" else if (eff == null) "nikt" else persons.firstOrNull { it.id == eff }?.name ?: "nikt"
 }
 
-/** Wybór osoby: "jak zwykle" (null), "nikt" (NOBODY) albo konkretna osoba. */
+/** Wybór osoby: "jak zwykle" (null), "Nie dotyczy" (NOBODY) albo konkretna osoba. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PersonChoice(label: String, selected: Long?, persons: List<Person>, inheritLabel: String, modifier: Modifier = Modifier, onSelect: (Long?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val text = when (selected) {
         null -> inheritLabel
-        NOBODY -> "nikt"
+        NOBODY -> "Nie dotyczy"
         else -> persons.firstOrNull { it.id == selected }?.name ?: inheritLabel
     }
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }, modifier = modifier) {
@@ -62,7 +65,7 @@ fun PersonChoice(label: String, selected: Long?, persons: List<Person>, inheritL
         )
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text(inheritLabel) }, onClick = { onSelect(null); open = false })
-            DropdownMenuItem(text = { Text("nikt") }, onClick = { onSelect(NOBODY); open = false })
+            DropdownMenuItem(text = { Text("Nie dotyczy") }, onClick = { onSelect(NOBODY); open = false })
             persons.forEach { p -> DropdownMenuItem(text = { Text(p.name) }, onClick = { onSelect(p.id); open = false }) }
         }
     }
@@ -194,4 +197,15 @@ fun NotApplicableRow(checked: Boolean, hint: String, onChange: (Boolean) -> Unit
         }
         androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChange)
     }
+}
+
+/** Wyraźny przycisk "Nie dotyczy" pod polem Zawozi / Odbiera (zaznaczony = nikt nie jest potrzebny). */
+@Composable
+fun NotApplicableChip(selected: Boolean, label: String, onChange: (Boolean) -> Unit) {
+    androidx.compose.material3.FilterChip(
+        selected = selected, onClick = { onChange(!selected) },
+        label = { Text(if (selected) "Nie dotyczy (wybrano)" else "Nie dotyczy", maxLines = 1) },
+        leadingIcon = if (selected) ({ pl.sportfamily.app.ui.components.SfIcon(pl.sportfamily.app.ui.components.AppIcons.zaznaczone, null, Modifier.size(18.dp)) }) else null,
+        modifier = Modifier.padding(top = 6.dp).heightIn(min = 40.dp).semantics { contentDescription = label },
+    )
 }
