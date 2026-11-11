@@ -295,11 +295,16 @@ fun matchActivityIcon(title: String): ActivityIcon? {
         ?: all.firstOrNull { matches(t, specific, it.keywords.filter { k -> k in WeakKeys }) }
 }
 
+/** Ikona po kluczu (zajęcia, potem ikony aplikacji) albo null. */
+fun iconByKey(key: String): ActivityIcon? = ActivityIcons.firstOrNull { it.key == key } ?: AppIconPack.values.firstOrNull { it.key == key }
+
 /** Ikona bloku lekcji: książka z paczki zajęć. */
 val LessonsIcon: ActivityIcon get() = ActivityIcons.first { it.name == "Czytanie" }
 
 /** Ikona wydarzenia: termin szkolny po rodzaju, inne po nazwie, na końcu ikona kategorii. */
 fun eventSfIcon(e: EventEntity): ActivityIcon {
+    // Ikona wybrana ręcznie z listy wygrywa z nazwą.
+    e.iconKey?.let { k -> iconByKey(k) }?.let { return it }
     // Lekcje: otwarta książka (jabłko z paczki nie kojarzyło się ze szkołą).
     if (e.category == Category.SCHOOL && (e.schoolKind == null || e.schoolKind == SchoolKind.LESSONS)) return LessonsIcon
     if (e.category == Category.SCHOOL) return AppIcons.icon(when (e.schoolKind) {

@@ -170,7 +170,7 @@ private fun Content(context: Context, now: LocalDateTime, day: LocalDate, items:
 /** Ikona zajęć w widżecie: linia w kolorze tekstu, kropka pomarańczowa (te same ikony co w aplikacji). */
 @Composable
 private fun WIcon(o: Occurrence, size: androidx.compose.ui.unit.Dp, tint: GlanceColor = Fg) {
-    val key = remember(o.event.title, o.event.category, o.event.schoolKind) { pl.sportfamily.app.ui.components.eventSfIcon(o.event).key }
+    val key = remember(o.event.title, o.event.category, o.event.schoolKind, o.event.iconKey) { pl.sportfamily.app.ui.components.eventSfIcon(o.event).key }
     val res = WidgetIcons[key] ?: return
     Box(GlanceModifier.size(size)) {
         Image(ImageProvider(res.first), contentDescription = null, modifier = GlanceModifier.size(size),

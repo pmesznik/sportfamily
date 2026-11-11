@@ -63,6 +63,8 @@ data class EventEntity(
     @ColumnInfo(defaultValue = "") val coachPhone: String = "",
     /** Znacznik wydarzeń z importu planu (ponowny import zastępuje je zamiast dublować). */
     val importTag: String? = null,
+    /** Ikona wybrana ręcznie z listy (klucz ikony). Null = dobierana po nazwie. */
+    val iconKey: String? = null,
 )
 
 @Entity(

@@ -118,6 +118,7 @@ fun EditEventScreen(
     var loaded by rememberSaveable { mutableStateOf(eventId == null) }
 
     var title by rememberSaveable { mutableStateOf("") }
+    var iconKey by rememberSaveable { mutableStateOf<String?>(null) }
     var category by rememberSaveable { mutableStateOf(Category.SPORT) }
     var schoolKind by rememberSaveable { mutableStateOf(SchoolKind.TEST) }
     var childIds by rememberSaveable { mutableStateOf(if (data.children.size == 1) setOf(data.children.first().id) else setOf<Long>()) }
@@ -182,7 +183,7 @@ fun EditEventScreen(
                 repeatDays = e.repeatDays; everyWeeks = e.repeatEveryWeeks; repeatUntil = e.repeatUntilDay?.let { LocalDate.ofEpochDay(it) }
                 place = e.placeName; address = e.address
                 travel = if (e.travelMinutes > 0) e.travelMinutes.toString() else ""; buffer = e.bufferMinutes.toString()
-                dropOff = e.dropOffPersonId; pickUp = e.pickUpPersonId; notes = e.notes; alsoTake = e.alsoTake; noTransport = e.noTransport; coachName = e.coachName; coachPhone = e.coachPhone; importTag = e.importTag
+                dropOff = e.dropOffPersonId; pickUp = e.pickUpPersonId; notes = e.notes; alsoTake = e.alsoTake; noTransport = e.noTransport; coachName = e.coachName; coachPhone = e.coachPhone; importTag = e.importTag; iconKey = e.iconKey
                 checklist.clear(); checklist.addAll(src.checklist)
                 dayRules.clear(); src.dayRules.forEach { dayRules[it.weekday] = it }
             }
@@ -220,6 +221,7 @@ fun EditEventScreen(
             coachName = if (category == Category.SPORT) coachName.trim() else "",
             coachPhone = if (category == Category.SPORT) coachPhone.trim() else "",
             importTag = importTag,
+            iconKey = iconKey,
         )
         val rules = if (repeatDays == 0) emptyList()
             else dayRules.values.filter { repeatDays and (1 shl (it.weekday - 1)) != 0 }
@@ -228,11 +230,16 @@ fun EditEventScreen(
 
     if (showActivities) ActivityPickerDialog(
         category = category,
+        autoAvailable = iconKey != null,
+        onAuto = { iconKey = null; showActivities = false },
         onDismiss = { showActivities = false },
         onPick = { ic, g ->
-            title = pl.sportfamily.app.ui.components.titleFor(ic)
+            // Ikona jest zapamiętana osobno: nazwa zajęć może być dowolna. Pustą nazwę wypełniamy nazwą ikony.
+            iconKey = ic.key
+            val wasBlank = title.isBlank()
+            if (wasBlank) title = ic.name
             // Rodzaj dopasowuje się do wyboru, ale lekcji i terminów szkolnych nie ruszamy.
-            if (category != Category.SCHOOL) category = g.category
+            if (wasBlank && category != Category.SCHOOL) category = g.category
             showActivities = false
         },
     )
@@ -264,14 +271,14 @@ fun EditEventScreen(
                 supportingText = if (showErrors && titleError) ({ Text("Podaj nazwę wydarzenia") }) else null,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-                leadingIcon = pl.sportfamily.app.ui.components.matchActivityIcon(title)?.let { ic -> { SfIcon(ic.line, null, Modifier.size(24.dp)) } },
+                leadingIcon = (iconKey?.let { pl.sportfamily.app.ui.components.iconByKey(it) } ?: pl.sportfamily.app.ui.components.matchActivityIcon(title))?.let { ic -> { SfIcon(ic.line, null, Modifier.size(24.dp)) } },
                 modifier = Modifier.fillMaxWidth(),
             )
             androidx.compose.material3.OutlinedButton(
                 onClick = { showActivities = true },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
                 shape = RoundedCornerShape(12.dp),
-            ) { Text("Wybierz zajęcia z listy (z ikonami)") }
+            ) { Text(if (iconKey != null) "Zmień ikonę zajęć" else "Wybierz ikonę zajęć z listy") }
 
             Label("Rodzaj")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

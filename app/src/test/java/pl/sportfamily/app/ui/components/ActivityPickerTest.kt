@@ -21,3 +21,19 @@ class ActivityPickerTest {
         assertEquals(all.size, all.map { it.key }.toSet().size)
     }
 }
+
+class ManualIconTest {
+    private fun ev(title: String, key: String?) = pl.sportfamily.app.data.EventEntity(
+        title = title, category = Category.EXTRA, startDay = 0, iconKey = key,
+    )
+
+    @Test fun manualIconWinsOverTitle() {
+        val maths = ActivityIcons.first { it.name.contains("atemat", ignoreCase = true) }
+        assertEquals(maths.key, eventSfIcon(ev("Zajęcia u pani Ani", maths.key)).key)
+        assertEquals(maths.key, eventSfIcon(ev("Szachy", maths.key)).key)
+    }
+
+    @Test fun noManualIconFallsBackToTitle() {
+        assertEquals(matchActivityIcon("Szachy")?.key, eventSfIcon(ev("Szachy", null)).key)
+    }
+}

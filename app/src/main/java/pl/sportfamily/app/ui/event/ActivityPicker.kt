@@ -38,13 +38,13 @@ import pl.sportfamily.app.ui.theme.Sf
 /** Okno wyboru zajęć z ikonami (z wyszukiwarką). Wybór ustawia nazwę i, jeśli trzeba, rodzaj wydarzenia. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ActivityPickerDialog(category: Category, onDismiss: () -> Unit, onPick: (ActivityIcon, PickerGroup) -> Unit) {
+fun ActivityPickerDialog(category: Category, autoAvailable: Boolean = false, onAuto: () -> Unit = {}, onDismiss: () -> Unit, onPick: (ActivityIcon, PickerGroup) -> Unit) {
     var query by remember { mutableStateOf("") }
     val groups = remember(category) { pickerGroups(category) }
     val q = query.trim().lowercase()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Wybierz zajęcia") },
+        title = { Text("Wybierz ikonę zajęć") },
         text = {
             Column {
                 OutlinedTextField(query, { query = it }, label = { Text("Szukaj, np. szachy") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -75,5 +75,6 @@ fun ActivityPickerDialog(category: Category, onDismiss: () -> Unit, onPick: (Act
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Zamknij") } },
+        dismissButton = if (autoAvailable) ({ TextButton(onClick = onAuto) { Text("Dobierz po nazwie") } }) else null,
     )
 }
