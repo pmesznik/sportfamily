@@ -167,6 +167,7 @@ fun EditEventScreen(
     val checklist = remember { mutableStateListOf<ChecklistItem>() }
     var newItem by rememberSaveable { mutableStateOf("") }
 
+    var showActivities by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf<String?>(null) } // "date", "end", "until", "start", "endTime"
     var showErrors by remember { mutableStateOf(false) }
 
@@ -225,6 +226,17 @@ fun EditEventScreen(
         onSave(ev, childIds.toList(), checklist.toList(), rules)
     }
 
+    if (showActivities) ActivityPickerDialog(
+        category = category,
+        onDismiss = { showActivities = false },
+        onPick = { ic, g ->
+            title = pl.sportfamily.app.ui.components.titleFor(ic)
+            // Rodzaj dopasowuje się do wyboru, ale lekcji i terminów szkolnych nie ruszamy.
+            if (category != Category.SCHOOL) category = g.category
+            showActivities = false
+        },
+    )
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -252,8 +264,14 @@ fun EditEventScreen(
                 supportingText = if (showErrors && titleError) ({ Text("Podaj nazwę wydarzenia") }) else null,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                leadingIcon = pl.sportfamily.app.ui.components.matchActivityIcon(title)?.let { ic -> { SfIcon(ic.line, null, Modifier.size(24.dp)) } },
                 modifier = Modifier.fillMaxWidth(),
             )
+            androidx.compose.material3.OutlinedButton(
+                onClick = { showActivities = true },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
+                shape = RoundedCornerShape(12.dp),
+            ) { Text("Wybierz zajęcia z listy (z ikonami)") }
 
             Label("Rodzaj")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
