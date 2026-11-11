@@ -78,7 +78,8 @@ import pl.sportfamily.app.ui.today.TodayScreen
 import pl.sportfamily.app.update.UpdateBanner
 import java.time.LocalDate
 
-class MainActivity : ComponentActivity() {
+// FragmentActivity: potrzebna do systemowego okna odcisku palca.
+class MainActivity : androidx.fragment.app.FragmentActivity() {
     companion object {
         /** Termin do otwarcia z powiadomienia lub widżetu: (id wydarzenia, dzień). */
         val openRequest = kotlinx.coroutines.flow.MutableStateFlow<Pair<Long, Long>?>(null)

@@ -77,6 +77,8 @@ fun MoreScreen(
     ) { uri -> if (uri != null) onExport(uri) }
     var editing by remember { mutableStateOf<Person?>(null) }
     var confirmDemo by remember { mutableStateOf(false) }
+    // Hasło rodzica dla operacji na wszystkich danych (Excel, kopia, eksport, import, zerowanie).
+    val gate = rememberPasswordGate()
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
@@ -119,7 +121,7 @@ fun MoreScreen(
 
         RemindersSection(data.persons)
 
-        BackupSection()
+        BackupSection(gate)
 
         ActivityIconsSection()
 
@@ -164,10 +166,10 @@ fun MoreScreen(
                 modifier = Modifier.padding(top = 6.dp),
             )
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { pickFile.launch(arrayOf(XLSX_MIME, "application/vnd.ms-excel", "application/octet-stream")) }) {
+                OutlinedButton(onClick = { gate.run("Import planu z Excela.") { pickFile.launch(arrayOf(XLSX_MIME, "application/vnd.ms-excel", "application/octet-stream")) } }) {
                     SfIcon(AppIcons.importuj, null); Text("  Importuj")
                 }
-                OutlinedButton(onClick = { createFile.launch("SportFamily_plan_${java.time.LocalDate.now()}.xlsx") }) {
+                OutlinedButton(onClick = { gate.run("Eksport planu do Excela.") { createFile.launch("SportFamily_plan_${java.time.LocalDate.now()}.xlsx") } }) {
                     SfIcon(AppIcons.eksportuj, null); Text("  Eksportuj")
                 }
             }
@@ -177,16 +179,7 @@ fun MoreScreen(
             }
         }
 
-        SectionHeader("Dane")
-        SfCard(Modifier.fillMaxWidth()) {
-            Text(
-                "Dane są zapisane na tym telefonie. Kopię w chmurze (np. na Dysku Google) ustawisz wyżej, w sekcji Kopia zapasowa. Sama aplikacja łączy się z internetem tylko po to, żeby sprawdzić, czy jest nowa wersja.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            OutlinedButton(onClick = { confirmDemo = true }, modifier = Modifier.padding(top = 12.dp)) {
-                SfIcon(AppIcons.przyklad, null); Text("  Wczytaj przykładowy tydzień")
-            }
-        }
+        SecuritySection(gate, onSeedDemo)
 
         SectionHeader("Aktualizacje")
         val (status, check) = pl.sportfamily.app.update.rememberUpdateCheck()
