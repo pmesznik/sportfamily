@@ -64,7 +64,7 @@ fun RemindersSection(persons: List<Person>) {
     val allowed = remember(tick) { Notifier.canNotify(context) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
 
-    SectionHeader("Przypomnienia")
+    Text("Przypomnienia", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
     SfCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!allowed) {
@@ -114,7 +114,7 @@ fun RemindersSection(persons: List<Person>) {
         }
     }
 
-    SectionHeader("Widżet")
+    Text("Widżet", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
     SfCard(Modifier.fillMaxWidth()) {
         Text(
             "Na ekranie głównym: najbliższe zajęcia, godzina wyjazdu, kto wiezie i plan dnia. Gdy dziś już nic, pokazuje jutro.",

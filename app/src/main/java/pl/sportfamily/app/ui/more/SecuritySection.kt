@@ -226,10 +226,9 @@ fun SecuritySection(gate: PasswordGate, onSeedDemo: () -> Unit) {
         }
     }
 
-    SectionHeader("Dane i bezpieczeństwo")
-    SfCard(Modifier.fillMaxWidth()) {
+    SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Text(
-            "Dane są zapisane na tym telefonie. Kopię w chmurze ustawisz w sekcji Kopia zapasowa. " +
+            "Dane są zapisane na tym telefonie. Kopię w chmurze ustawisz w szufladzie Kopia zapasowa. " +
                 "Sama aplikacja łączy się z internetem tylko po to, żeby sprawdzić, czy jest nowa wersja.",
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -262,19 +261,19 @@ fun SecuritySection(gate: PasswordGate, onSeedDemo: () -> Unit) {
         }
 
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
-        Text("Eksport i import wszystkich danych", style = MaterialTheme.typography.titleSmall)
+        Text("Wszystkie dane do pliku i z pliku", style = MaterialTheme.typography.titleSmall)
         Text(
-            "Plik .sfk z dziećmi, zajęciami, osobami, listami i zadaniami, zaszyfrowany PIN-em rodzica. " +
-                "Import zastępuje wszystkie obecne dane. Można też wczytać plik kopii zapasowej (.zip).",
+            "Zapisuje wszystko (dzieci, zajęcia, osoby, listy, zadania) w jednym pliku .sfk zaszyfrowanym PIN-em, np. żeby przenieść dane na inny telefon. " +
+                "Wczytanie pliku zastępuje wszystkie obecne dane. Plan lekcji z Excela jest w osobnej szufladzie Plan z Excela.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             OutlinedButton(onClick = {
                 gate.run("Eksport wszystkich danych do pliku.") { pw -> exportPw = pw; exportLauncher.launch(DataTools.exportFileName()) }
-            }, shape = RoundedCornerShape(12.dp), modifier = Modifier.heightIn(min = 48.dp)) { SfIcon(AppIcons.eksportuj, null); Text("  Eksportuj dane") }
+            }, shape = RoundedCornerShape(12.dp), modifier = Modifier.heightIn(min = 48.dp)) { SfIcon(AppIcons.eksportuj, null); Text("  Zapisz wszystkie dane do pliku") }
             OutlinedButton(onClick = {
                 gate.run("Import danych z pliku. Obecne dane zostaną zastąpione.") { importLauncher.launch(arrayOf("*/*")) }
-            }, shape = RoundedCornerShape(12.dp), modifier = Modifier.heightIn(min = 48.dp)) { SfIcon(AppIcons.importuj, null); Text("  Importuj dane") }
+            }, shape = RoundedCornerShape(12.dp), modifier = Modifier.heightIn(min = 48.dp)) { SfIcon(AppIcons.importuj, null); Text("  Wczytaj wszystkie dane z pliku") }
         }
 
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
@@ -288,8 +287,6 @@ fun SecuritySection(gate: PasswordGate, onSeedDemo: () -> Unit) {
 
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp), color = Sf.colors.brand.onContainer) }
     }
-
-    PasswordGateDialog(gate)
 
     if (settingPw) SetPasswordDialog(
         title = if (has) "Nowy PIN rodzica" else "Ustaw PIN rodzica",

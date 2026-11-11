@@ -65,8 +65,7 @@ fun BackupSection(gate: PasswordGate) {
     }
     val pickRestore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
 
-    SectionHeader("Kopia zapasowa")
-    SfCard(Modifier.fillMaxWidth()) {
+    SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Text(
             "Aplikacja sama zapisuje kopię wszystkich danych do pliku ${Backup.FILE_NAME} w wybranym miejscu. " +
                 "Wybierz folder na Dysku Google, a kopia będzie w chmurze. Na nowym telefonie użyj Przywróć z kopii.",
@@ -130,7 +129,7 @@ fun BackupSection(gate: PasswordGate) {
                     restoreUri = null
                     scope.launch {
                         message = when (val r = pl.sportfamily.app.backup.DataTools.import(context, uri, pl.sportfamily.app.security.AppLock.currentPassword())) {
-                            pl.sportfamily.app.backup.ImportResult.NeedsPassword -> "Ten plik jest zaszyfrowany innym PIN-em. Użyj Importuj dane w sekcji Dane i bezpieczeństwo."
+                            pl.sportfamily.app.backup.ImportResult.NeedsPassword -> "Ten plik jest zaszyfrowany innym PIN-em. Użyj Wczytaj wszystkie dane z pliku w szufladzie Dane i bezpieczeństwo."
                             is pl.sportfamily.app.backup.ImportResult.Error -> r.message
                         }
                     }

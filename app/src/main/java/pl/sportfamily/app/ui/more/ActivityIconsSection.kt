@@ -33,8 +33,7 @@ import pl.sportfamily.app.ui.theme.Sf
 @Composable
 fun ActivityIconsSection() {
     var open by rememberSaveable { mutableStateOf(false) }
-    SectionHeader("Ikony zajęć")
-    SfCard(Modifier.fillMaxWidth()) {
+    SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Text(
             "Ikona dobiera się sama po nazwie zajęć, np. \"Szachy\", \"Chór\", \"Nauka pływania\". Pod ikoną słowo, które ją włącza.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

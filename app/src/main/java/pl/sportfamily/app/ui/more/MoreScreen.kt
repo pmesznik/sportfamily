@@ -79,6 +79,7 @@ fun MoreScreen(
     var confirmDemo by remember { mutableStateOf(false) }
     // Hasło rodzica dla operacji na wszystkich danych (Excel, kopia, eksport, import, zerowanie).
     val gate = rememberPasswordGate()
+    PasswordGateDialog(gate)
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
@@ -87,7 +88,7 @@ fun MoreScreen(
     ) {
         Text("Więcej", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 8.dp))
 
-        SectionHeader("Wygląd")
+        MoreDrawer("Wygląd", "Motyw jasny, ciemny lub systemowy") {
         val context = androidx.compose.ui.platform.LocalContext.current
         val mode by ThemeSettings.mode.collectAsState()
         SfCard(Modifier.fillMaxWidth()) {
@@ -119,13 +120,12 @@ fun MoreScreen(
             }
         }
 
-        RemindersSection(data.persons)
+        }
 
-        BackupSection(gate)
+        MoreDrawer("Przypomnienia i widżet", "Powiadomienia o wyjazdach, widżet na ekranie głównym") { RemindersSection(data.persons) }
 
-        ActivityIconsSection()
-
-        SectionHeader("Kto wozi dzieci", "Dodaj") { editing = Person(name = "") }
+        MoreDrawer("Kto wozi dzieci", "Osoby wybierane przy zawożeniu i odbieraniu") {
+        TextButton(onClick = { editing = Person(name = "") }, modifier = Modifier.align(Alignment.End)) { Text("Dodaj osobę") }
         SfCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
             if (data.persons.isEmpty()) Text("Brak osób", Modifier.padding(8.dp))
             data.persons.forEach { p ->
@@ -152,25 +152,29 @@ fun MoreScreen(
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, start = 4.dp),
         )
 
-        SchoolDaysSection(data, java.time.LocalDate.now(), onAddDayOff, onDeleteDayOff)
+        }
 
-        SectionHeader("Plan z Excela")
-        SfCard(Modifier.fillMaxWidth()) {
+        MoreDrawer("Szkoła: dni wolne", "Ferie, dni bez lekcji") { SchoolDaysSection(data, java.time.LocalDate.now(), onAddDayOff, onDeleteDayOff) }
+
+        MoreDrawer("Ikony zajęć", "Jak aplikacja dobiera ikony i jakie są dostępne") { ActivityIconsSection() }
+
+        MoreDrawer("Plan z Excela", "Wczytaj plan lekcji z arkusza lub zapisz plan do arkusza") {
+        SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             Text(
-                "Import: plan lekcji lub zajęć w układzie dni tygodnia w kolumnach. Godzina może być w pierwszej kolumnie albo w komórce, np. \"Tenis 14:30 - 16:00\". Przed zapisaniem zobaczysz podgląd.",
+                "Wczytaj plan: plan lekcji lub zajęć w układzie dni tygodnia w kolumnach. Godzina może być w pierwszej kolumnie albo w komórce, np. \"Tenis 14:30 - 16:00\". Przed zapisaniem zobaczysz podgląd.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
-                "Eksport: plan tygodnia każdego dziecka (ten sam układ, do ponownego importu) i lista najbliższych 7 dni.",
+                "Zapisz plan: plan tygodnia każdego dziecka (ten sam układ, do ponownego wczytania) i lista najbliższych 7 dni.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { gate.run("Import planu z Excela.") { pickFile.launch(arrayOf(XLSX_MIME, "application/vnd.ms-excel", "application/octet-stream")) } }) {
-                    SfIcon(AppIcons.importuj, null); Text("  Importuj")
+                    SfIcon(AppIcons.importuj, null); Text("  Wczytaj plan z Excela")
                 }
                 OutlinedButton(onClick = { gate.run("Eksport planu do Excela.") { createFile.launch("SportFamily_plan_${java.time.LocalDate.now()}.xlsx") } }) {
-                    SfIcon(AppIcons.eksportuj, null); Text("  Eksportuj")
+                    SfIcon(AppIcons.eksportuj, null); Text("  Zapisz plan do Excela")
                 }
             }
             if (message != null) {
@@ -179,11 +183,15 @@ fun MoreScreen(
             }
         }
 
-        SecuritySection(gate, onSeedDemo)
+        }
 
-        SectionHeader("Aktualizacje")
+        MoreDrawer("Kopia zapasowa", "Automatyczna kopia w chmurze, przywracanie") { BackupSection(gate) }
+
+        MoreDrawer("Dane i bezpieczeństwo", "PIN, zapis danych do pliku, zerowanie aplikacji") { SecuritySection(gate, onSeedDemo) }
+
+        MoreDrawer("Aktualizacje", "Wersja ${pl.sportfamily.app.BuildConfig.VERSION_NAME}, sprawdzanie nowych wersji") {
         val (status, check) = pl.sportfamily.app.update.rememberUpdateCheck()
-        SfCard(Modifier.fillMaxWidth()) {
+        SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             pl.sportfamily.app.ui.components.BrandLockup(Modifier.padding(bottom = 14.dp), logoHeight = 42.dp, centered = false)
             Text("Wersja ${pl.sportfamily.app.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
             Text(
@@ -193,13 +201,16 @@ fun MoreScreen(
             OutlinedButton(onClick = check, modifier = Modifier.padding(top = 10.dp)) { Text("Sprawdź teraz") }
         }
 
-        SectionHeader("Wkrótce")
-        SfCard(Modifier.fillMaxWidth()) {
+        }
+
+        MoreDrawer("Wkrótce", "Co dodamy w kolejnych wersjach") {
+        SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             listOf(
                 "Tryb W drodze z mapą",
                 "Plan nauki do sprawdzianów",
                 "Statystyki i wydatki",
             ).forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 3.dp)) }
+        }
         }
         Text("SportFamily Kalendarz ${pl.sportfamily.app.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 24.dp, bottom = 80.dp))
     }

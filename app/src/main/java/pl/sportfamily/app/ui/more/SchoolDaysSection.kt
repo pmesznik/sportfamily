@@ -81,8 +81,7 @@ fun SchoolDaysSection(
     var open by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
 
-    SectionHeader("Szkoła: dni wolne")
-    SfCard(Modifier.fillMaxWidth()) {
+    SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Text(
             "W dni wolne lekcje znikają z planu. Święta, przerwy świąteczne i wakacje aplikacja zna sama. Ferie zależą od województwa.",
             style = MaterialTheme.typography.bodyMedium,
