@@ -1,5 +1,6 @@
 package pl.sportfamily.app.ui.calendar
 
+import androidx.compose.material.icons.rounded.Search
 import pl.sportfamily.app.ui.components.AppIcons
 import pl.sportfamily.app.ui.components.SfIcon
 
@@ -33,7 +34,7 @@ import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import pl.sportfamily.app.ui.components.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,6 +90,7 @@ fun CalendarScreen(
     selected: LocalDate,
     onSelect: (LocalDate) -> Unit,
     onOpen: (Occurrence) -> Unit,
+    onSearch: () -> Unit = {},
 ) {
     var mode by rememberSaveable { mutableIntStateOf(0) } // 0 tydzień, 1 miesiąc
     var hiddenChildren by rememberSaveable { mutableStateOf(setOf<Long>()) }
@@ -138,6 +140,7 @@ fun CalendarScreen(
                         style = MaterialTheme.typography.headlineMedium,
                     )
                 }
+                IconButton(onClick = onSearch) { SfIcon(androidx.compose.material.icons.Icons.Rounded.Search, "Szukaj zajęć, kartkówek, sprawdzianów") }
                 IconButton(onClick = { onSelect(if (mode == 0) selected.minusWeeks(1) else selected.minusMonths(1)) }) { SfIcon(AppIcons.poprzedni, "Wcześniej") }
                 IconButton(onClick = { onSelect(if (mode == 0) selected.plusWeeks(1) else selected.plusMonths(1)) }) { SfIcon(AppIcons.nastepny, "Później") }
             }
@@ -169,7 +172,7 @@ fun CalendarScreen(
                         onClick = { hiddenCats = if (on) hiddenCats + cat.name else hiddenCats - cat.name },
                         label = { Text(categoryLabel(cat)) },
                         leadingIcon = { SfIcon(categoryIcon(cat), null, tint = Sf.colors.of(cat).main, modifier = Modifier.size(18.dp)) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        tone = Sf.colors.of(cat),
                         modifier = Modifier.heightIn(min = 40.dp),
                     )
                 }

@@ -42,7 +42,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
+import pl.sportfamily.app.ui.components.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -291,7 +291,7 @@ fun EditEventScreen(
                         },
                         label = { Text(categoryLabel(c)) },
                         leadingIcon = { SfIcon(categoryIcon(c), null, tint = sf.of(c).main, modifier = Modifier.size(18.dp)) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = sf.of(c).container, selectedLabelColor = sf.of(c).onContainer),
+                        tone = sf.of(c),
                         modifier = Modifier.heightIn(min = 40.dp),
                     )
                 }

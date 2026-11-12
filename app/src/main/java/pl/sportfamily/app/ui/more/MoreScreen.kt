@@ -173,7 +173,7 @@ fun MoreScreen(
                 OutlinedButton(onClick = { gate.run("Import planu z Excela.") { pickFile.launch(arrayOf(XLSX_MIME, "application/vnd.ms-excel", "application/octet-stream")) } }) {
                     SfIcon(AppIcons.importuj, null); Text("  Wczytaj plan z Excela")
                 }
-                OutlinedButton(onClick = { gate.run("Eksport planu do Excela.") { createFile.launch("SportFamily_plan_${java.time.LocalDate.now()}.xlsx") } }) {
+                OutlinedButton(onClick = { gate.run("Eksport planu do Excela.") { createFile.launch("Sharetime_plan_${java.time.LocalDate.now()}.xlsx") } }) {
                     SfIcon(AppIcons.eksportuj, null); Text("  Zapisz plan do Excela")
                 }
             }
@@ -212,7 +212,7 @@ fun MoreScreen(
             ).forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 3.dp)) }
         }
         }
-        Text("SportFamily Kalendarz ${pl.sportfamily.app.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 24.dp, bottom = 80.dp))
+        Text("Sharetime ${pl.sportfamily.app.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 24.dp, bottom = 80.dp))
     }
 
     if (importDraft != null) {

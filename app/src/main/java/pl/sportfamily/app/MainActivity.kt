@@ -243,6 +243,14 @@ private fun App(vm: MainViewModel = viewModel()) {
                     data = d, today = today, contentPadding = pad,
                     selected = calendarDay, onSelect = { calendarDay = it },
                     onOpen = { o -> nav.navigate("event/${o.event.id}/${o.date.toEpochDay()}") },
+                    onSearch = { nav.navigate("search") { launchSingleTop = true } },
+                )
+            }
+            composable("search") {
+                pl.sportfamily.app.ui.search.SearchScreen(
+                    data = d, today = today, contentPadding = pad,
+                    onBack = { nav.popBackStack() },
+                    onOpen = { o -> nav.navigate("event/${o.event.id}/${o.date.toEpochDay()}") },
                 )
             }
             composable("children") {

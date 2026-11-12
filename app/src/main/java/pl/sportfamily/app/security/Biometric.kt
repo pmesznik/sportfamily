@@ -35,7 +35,7 @@ object Biometric {
             }
         }
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("SportFamily: potwierdź, że to Ty")
+            .setTitle("Sharetime: potwierdź, że to Ty")
             .setSubtitle(reason)
             .setNegativeButtonText("Użyj PIN-u")
             .setAllowedAuthenticators(AUTH)

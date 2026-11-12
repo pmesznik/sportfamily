@@ -333,16 +333,24 @@ fun EventIcon(e: EventEntity, tint: Color, modifier: Modifier = Modifier) {
 fun BrandLockup(modifier: Modifier = Modifier, logoHeight: Dp = 52.dp, centered: Boolean = true) {
     val align = if (centered) Alignment.CenterHorizontally else Alignment.Start
     Column(modifier, horizontalAlignment = align) {
-        androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(Sf.logoHorizontal),
-            contentDescription = androidx.compose.ui.res.stringResource(pl.sportfamily.app.R.string.app_name),
-            modifier = Modifier.height(logoHeight),
-        )
+        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(Sf.logoSymbol),
+                contentDescription = null,
+                modifier = Modifier.height(logoHeight),
+            )
+            Text(
+                androidx.compose.ui.res.stringResource(pl.sportfamily.app.R.string.app_name),
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, fontSize = (logoHeight.value * 0.62f).sp),
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
         Text(
             androidx.compose.ui.res.stringResource(pl.sportfamily.app.R.string.app_tagline).uppercase(),
             style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.5.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, start = if (centered) 0.dp else (logoHeight.value * 0.36f).dp),
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
 }

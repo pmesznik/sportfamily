@@ -25,7 +25,7 @@ sealed interface ImportResult {
 
 /** Eksport i import wszystkich danych (zaszyfrowany plik) oraz zerowanie aplikacji. */
 object DataTools {
-    fun exportFileName() = "SportFamily_dane_${java.time.LocalDate.now()}.sfk"
+    fun exportFileName() = "Sharetime_dane_${java.time.LocalDate.now()}.sfk"
 
     /** Zapisuje wszystkie dane zaszyfrowane hasłem. Zwraca komunikat błędu albo null. */
     suspend fun export(context: Context, uri: Uri, password: String): String? = withContext(Dispatchers.IO) {

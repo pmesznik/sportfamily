@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Widgets
-import androidx.compose.material3.FilterChip
+import pl.sportfamily.app.ui.components.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -136,7 +136,7 @@ fun RemindersSection(persons: List<Person>) {
                 shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp),
             ) { SfIcon(AppIcons.widzet, null); Text("  Dodaj widżet na ekran główny") }
         } else {
-            Text("Przytrzymaj palec na ekranie głównym, wybierz Widżety i znajdź SportFamily.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+            Text("Przytrzymaj palec na ekranie głównym, wybierz Widżety i znajdź Sharetime.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }

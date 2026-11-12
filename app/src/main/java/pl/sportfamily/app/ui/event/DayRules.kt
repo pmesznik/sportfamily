@@ -202,7 +202,7 @@ fun NotApplicableRow(checked: Boolean, hint: String, onChange: (Boolean) -> Unit
 /** Wyraźny przycisk "Nie dotyczy" pod polem Zawozi / Odbiera (zaznaczony = nikt nie jest potrzebny). */
 @Composable
 fun NotApplicableChip(selected: Boolean, label: String, onChange: (Boolean) -> Unit) {
-    androidx.compose.material3.FilterChip(
+    pl.sportfamily.app.ui.components.FilterChip(
         selected = selected, onClick = { onChange(!selected) },
         label = { Text(if (selected) "Nie dotyczy (wybrano)" else "Nie dotyczy", maxLines = 1) },
         leadingIcon = if (selected) ({ pl.sportfamily.app.ui.components.SfIcon(pl.sportfamily.app.ui.components.AppIcons.zaznaczone, null, Modifier.size(18.dp)) }) else null,

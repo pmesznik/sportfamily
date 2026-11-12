@@ -82,7 +82,7 @@ fun UpdateBanner() {
                                     progress = -1f
                                     // Android sam zapyta o zgodę na instalację z tego źródła, jeśli jej jeszcze nie ma.
                                     runCatching { Updater.install(context, apk) }.onFailure {
-                                        error = "Zezwól SportFamily na instalowanie aplikacji i spróbuj ponownie."
+                                        error = "Zezwól Sharetime na instalowanie aplikacji i spróbuj ponownie."
                                         Updater.openInstallPermission(context)
                                     }
                                 }

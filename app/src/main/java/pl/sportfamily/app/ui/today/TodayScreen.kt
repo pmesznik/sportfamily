@@ -122,7 +122,7 @@ fun TodayScreen(
                     Text(today.longLabel(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(greeting(now.toLocalTime()), style = MaterialTheme.typography.headlineMedium)
                 }
-                Image(painterResource(Sf.logoSymbol), contentDescription = "SportFamily Kalendarz", modifier = Modifier.size(40.dp))
+                Image(painterResource(Sf.logoSymbol), contentDescription = "Sharetime", modifier = Modifier.size(40.dp))
             }
             VSpace(8.dp)
         }
