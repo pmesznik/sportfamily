@@ -76,7 +76,8 @@ fun ChildrenScreen(
     var editing by remember { mutableStateOf<Child?>(null) }
     if (editRequest != null) { editing = editRequest; onEditRequestHandled() }
     val monthStart = today.withDayOfMonth(1)
-    val occ = remember(data, today) { Planner.occurrences(data, monthStart, today.plusDays(30)) }
+    val monthEnd = today.withDayOfMonth(today.lengthOfMonth())
+    val occ = remember(data, today) { Planner.occurrences(data, monthStart, maxOf(monthEnd, today.plusDays(30))) }
 
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = contentPadding.calculateTopPadding() + 8.dp, bottom = contentPadding.calculateBottomPadding() + 96.dp)) {
         item { Text("Dzieci", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 8.dp)) }
@@ -89,8 +90,7 @@ fun ChildrenScreen(
         }
         items(data.children, key = { it.id }) { c ->
             val mine = occ.filter { o -> o.children.any { it.id == c.id } }
-            val monthSport = mine.filter { it.event.category == Category.SPORT && it.date < today.plusDays(1) && it.date >= monthStart }
-            val hours = monthSport.sumOf { Duration.between(it.start, it.end).toMinutes() } / 60.0
+            val stats = pl.sportfamily.app.domain.ChildStats.month(occ, c.id, now)
             val nextSport = mine.firstOrNull { it.start.isAfter(now) && it.event.category != Category.SCHOOL }
             val nextSchool = mine.firstOrNull { it.start.isAfter(now) && it.event.category == Category.SCHOOL && it.event.schoolKind != SchoolKind.LESSONS }
             SfCard(Modifier.fillMaxWidth().padding(bottom = 12.dp), onClick = { editing = c }) {
@@ -102,9 +102,15 @@ fun ChildrenScreen(
                     }
                 }
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stat("${monthSport.size}", "treningów w tym miesiącu", Modifier.weight(1f))
-                    Stat("%.0f h".format(hours), "aktywności", Modifier.weight(1f))
+                    Stat("${stats.done}", "odbytych treningów i zajęć w tym miesiącu", Modifier.weight(1f))
+                    Stat(pl.sportfamily.app.domain.ChildStats.hoursLabel(stats.doneMinutes), "aktywności", Modifier.weight(1f))
                 }
+                Text(
+                    if (stats.left > 0) "Do końca miesiąca jeszcze ${stats.left} (${pl.sportfamily.app.domain.ChildStats.hoursLabel(stats.leftMinutes)})"
+                    else "Do końca miesiąca nic więcej nie zaplanowano",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
                 if (nextSport != null || nextSchool != null) {
                     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOfNotNull(nextSport, nextSchool).forEach { o ->
