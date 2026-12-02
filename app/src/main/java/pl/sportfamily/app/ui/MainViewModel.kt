@@ -65,6 +65,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun seedDemo() = viewModelScope.launch { repo.seedDemo() }
 
+    private val planPrefs = app.getSharedPreferences("librus_plan_undo", android.content.Context.MODE_PRIVATE)
+
+    /** Dzieci, dla których można cofnąć ostatnie wstawienie planu z Librusa. */
+    val planUndo = MutableStateFlow(planPrefs.all.keys.mapNotNull { it.toLongOrNull() }.toSet())
+
+    fun applyLessons(childId: Long, changes: List<pl.sportfamily.app.librus.LibrusTimetable.Change>) = viewModelScope.launch {
+        val undo = repo.applyLessons(changes)
+        planPrefs.edit().putString("$childId", undo.toJson()).apply()
+        planUndo.value += childId
+    }
+
+    fun undoLessons(childId: Long) = viewModelScope.launch {
+        planPrefs.getString("$childId", null)?.let { pl.sportfamily.app.librus.LibrusTimetable.Undo.fromJson(it) }?.let { repo.undoLessons(it) }
+        planPrefs.edit().remove("$childId").apply()
+        planUndo.value -= childId
+    }
+
     fun addSchoolDayOff(day: LocalDate, label: String) = viewModelScope.launch { repo.addSchoolDayOff(day, label) }
     fun deleteSchoolDayOff(day: LocalDate) = viewModelScope.launch { repo.deleteSchoolDayOff(day) }
 

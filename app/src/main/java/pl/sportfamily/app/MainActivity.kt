@@ -261,6 +261,13 @@ private fun App(vm: MainViewModel = viewModel()) {
                     onOpen = { o -> nav.navigate("event/${o.event.id}/${o.date.toEpochDay()}") },
                 )
             }
+            composable("school") {
+                pl.sportfamily.app.ui.school.SchoolScreen(
+                    data = d, today = today, contentPadding = pad,
+                    onBack = { nav.popBackStack() }, onApplyLessons = { id, changes -> vm.applyLessons(id, changes) },
+                    canUndo = vm.planUndo.collectAsState().value, onUndoLessons = { vm.undoLessons(it) },
+                )
+            }
             composable("children") {
                 ChildrenScreen(
                     data = d, now = now, contentPadding = pad,
@@ -268,6 +275,7 @@ private fun App(vm: MainViewModel = viewModel()) {
                     onEditRequestHandled = { childRequest = false },
                     onSavePerson = vm::savePerson,
                     onSave = vm::saveChild, onDelete = vm::deleteChild,
+                    onOpenSchool = { nav.navigate("school") { launchSingleTop = true } },
                 )
             }
             composable("tasks") {
@@ -289,6 +297,7 @@ private fun App(vm: MainViewModel = viewModel()) {
                     onDismissImport = { vm.importDraft.value = null },
                     onAddDayOff = { d, l -> vm.addSchoolDayOff(d, l) },
                     onDeleteDayOff = { vm.deleteSchoolDayOff(it) },
+                    onOpenSchool = { nav.navigate("school") { launchSingleTop = true } },
                 )
             }
             composable(

@@ -6,6 +6,9 @@ import java.net.CookieManager
 import java.net.CookiePolicy
 import java.net.URL
 import java.net.URLEncoder
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,7 +27,7 @@ object LibrusClient {
     private const val GRANT = "https://api.librus.pl/OAuth/Authorization/Grant?client_id=46"
     private const val API = "https://synergia.librus.pl/gateway/api/2.0/"
 
-    suspend fun fetchGrades(login: String, password: String): List<LibrusGrade> = withContext(Dispatchers.IO) {
+    suspend fun fetch(login: String, password: String, today: LocalDate = LocalDate.now()): LibrusData = withContext(Dispatchers.IO) {
         val session = Session()
         // Start od strony Synergii: ustawia ciasteczka sesji i parametr state dla OAuth.
         session.request("$START?v=${System.currentTimeMillis() / 1000}")
@@ -54,18 +57,41 @@ object LibrusClient {
                     "Librus może wymagać dodatkowej weryfikacji na stronie."
             )
         }
-        fun get(path: String): String {
+        // Tylko odczyt. Dział niedostępny dla konta pomijamy i zapisujemy jego nazwę.
+        val unavailable = LinkedHashSet<String>()
+        fun optional(path: String): String? {
             val (code, body) = session.request(API + path)
-            if (code != 200) throw LibrusException("Librus nie udostępnił danych (kod $code).")
-            return body
+            if (code != 200) Log.w(TAG, "${path.substringBefore('?')}: kod $code")
+            return body.takeIf { code == 200 }
         }
-        try {
-            LibrusParser.grades(first.second, get("Subjects"), get("Grades/Categories"))
+        fun <T> section(name: String, path: String, parse: (String) -> List<T>): List<T> {
+            val body = optional(path)
+            val result = body?.let { runCatching { parse(it) }.getOrNull() }
+            if (result == null) unavailable += name
+            return result.orEmpty()
+        }
+        val subjects = optional("Subjects")
+        val users = optional("Users")
+        val grades = try {
+            LibrusParser.grades(first.second, subjects, optional("Grades/Categories"), users, optional("Grades/Comments"))
         } catch (e: org.json.JSONException) {
             throw LibrusException("Librus zwrócił dane w nieznanym formacie.")
         }
+        val attendance = section("frekwencja", "Attendances") {
+            LibrusParser.attendance(it, optional("Attendances/Types"), optional("Lessons"), subjects)
+        }
+        val events = section("terminarz", "HomeWorks") {
+            LibrusParser.events(it, optional("HomeWorks/Categories"), subjects, users)
+        }
+        val homework = section("zadania domowe", "HomeWorkAssignments") { LibrusParser.homework(it, users) }
+        // Najpierw przyszły tydzień (bez bieżących odwołań), a gdy jest pusty, to bieżący.
+        val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        var timetable = section("plan lekcji", "Timetables?weekStart=${monday.plusWeeks(1)}", LibrusParser::timetable)
+        if (timetable.isEmpty() && "plan lekcji" !in unavailable) {
+            timetable = section("plan lekcji", "Timetables?weekStart=$monday", LibrusParser::timetable)
+        }
+        LibrusData(grades, attendance, events, homework, timetable, unavailable.toList())
     }
-
     private class Session {
         private val cookies = CookieManager(null, CookiePolicy.ACCEPT_ALL)
 

@@ -75,6 +75,7 @@ fun ChildrenScreen(
     onSavePerson: (pl.sportfamily.app.data.Person) -> Unit = {},
     onSave: (Child) -> Unit,
     onDelete: (Child) -> Unit,
+    onOpenSchool: () -> Unit = {},
 ) {
     val today = now.toLocalDate()
     var editing by remember { mutableStateOf<Child?>(null) }
@@ -93,6 +94,9 @@ fun ChildrenScreen(
 
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = contentPadding.calculateTopPadding() + 8.dp, bottom = contentPadding.calculateBottomPadding() + 96.dp)) {
         item { Text("Rodzina", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 8.dp)) }
+        if (data.children.isNotEmpty()) item {
+            Button(onClick = onOpenSchool, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).heightIn(min = 48.dp)) { Text("Szkoła: oceny i terminy") }
+        }
         item {
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
                 listOf("Ten miesiąc", "Ten rok", "Od początku").forEachIndexed { i, label ->

@@ -20,7 +20,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -33,30 +32,29 @@ import pl.sportfamily.app.data.Child
 import pl.sportfamily.app.librus.LibrusAccount
 import pl.sportfamily.app.librus.LibrusClient
 import pl.sportfamily.app.librus.LibrusException
-import pl.sportfamily.app.librus.LibrusParser
 import pl.sportfamily.app.librus.LibrusStore
 import pl.sportfamily.app.ui.components.SfCard
 
-/** Oceny z Librusa: osobne konto dla każdego dziecka, pobieranie tylko na żądanie. Podgląd za hasłem rodzica. */
+/** Konta Librusa: osobne dla każdego dziecka. Dane ogląda się w panelu Szkoła. */
 @Composable
-fun LibrusSection(children: List<Child>, gate: PasswordGate) {
+fun LibrusSection(children: List<Child>, gate: PasswordGate, onOpenSchool: () -> Unit) {
     var unlocked by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
+        Button(onClick = onOpenSchool, modifier = Modifier.padding(top = 6.dp)) { Text("Otwórz panel Szkoła") }
         if (!unlocked) {
             OutlinedButton(
-                onClick = { gate.run("Konta Librusa i oceny.") { unlocked = true } },
+                onClick = { gate.run("Konta Librusa.") { unlocked = true } },
                 modifier = Modifier.padding(top = 6.dp),
-            ) { Text("Pokaż konta i oceny") }
+            ) { Text("Pokaż konta") }
         } else if (children.isEmpty()) {
-            Text("Najpierw dodaj dziecko w zakładce Dzieci.", Modifier.padding(top = 8.dp))
+            Text("Najpierw dodaj dziecko w zakładce Rodzina.", Modifier.padding(top = 8.dp))
         } else {
             children.forEach { LibrusChildCard(it) }
         }
     }
 }
-
 @Composable
-private fun LibrusChildCard(child: Child) {
+internal fun LibrusChildCard(child: Child, onChanged: () -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var account by remember(child.id) { mutableStateOf(LibrusStore.load(context, child.id)) }
@@ -71,12 +69,13 @@ private fun LibrusChildCard(child: Child) {
         error = null
         scope.launch {
             try {
-                val grades = LibrusClient.fetchGrades(user, pass)
+                val data = LibrusClient.fetch(user, pass)
                 val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
-                val fresh = LibrusAccount(user, pass, now, grades)
+                val fresh = LibrusAccount(user, pass, now, data)
                 LibrusStore.save(context, child.id, fresh)
                 account = fresh
                 password = ""
+                onChanged()
             } catch (e: LibrusException) {
                 error = e.message
             } catch (e: IOException) {
@@ -103,21 +102,13 @@ private fun LibrusChildCard(child: Child) {
                 onClick = { fetch(login.trim(), password) },
                 enabled = !busy && login.isNotBlank() && password.isNotEmpty(),
                 modifier = Modifier.padding(top = 8.dp),
-            ) { Text(if (busy) "Pobieram..." else "Zaloguj i pobierz oceny") }
+            ) { Text(if (busy) "Pobieram..." else "Zaloguj i pobierz dane") }
         } else {
             Text("Pobrano ${a.fetchedAt}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (a.grades.isEmpty()) Text("Brak ocen.", Modifier.padding(top = 8.dp))
-            LibrusParser.bySubject(a.grades).forEach { (subject, grades) ->
-                Text(subject, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), modifier = Modifier.padding(top = 10.dp))
-                grades.forEach { g ->
-                    val details = listOf(g.kind, g.category, g.date).filter { it.isNotBlank() }.joinToString(", ")
-                    Text("${g.grade}   $details", style = MaterialTheme.typography.bodyMedium)
-                }
-            }
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { fetch(a.login, a.password) }, enabled = !busy) { Text(if (busy) "Pobieram..." else "Odśwież") }
                 TextButton(
-                    onClick = { LibrusStore.delete(context, child.id); account = null; login = ""; error = null },
+                    onClick = { LibrusStore.delete(context, child.id); account = null; login = ""; error = null; onChanged() },
                     enabled = !busy,
                 ) { Text("Wyloguj i usuń dane") }
             }

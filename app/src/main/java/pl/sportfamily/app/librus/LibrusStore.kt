@@ -9,11 +9,10 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import org.json.JSONArray
 import org.json.JSONObject
 
-/** Konto Librusa jednego dziecka wraz z ostatnio pobranymi ocenami. */
-class LibrusAccount(val login: String, val password: String, val fetchedAt: String, val grades: List<LibrusGrade>)
+/** Konto Librusa jednego dziecka wraz z ostatnio pobranymi danymi. */
+class LibrusAccount(val login: String, val password: String, val fetchedAt: String, val data: LibrusData)
 
 /**
  * Plik na dziecko, szyfrowany AES-GCM kluczem z Android Keystore. Leży w noBackupFilesDir,
@@ -40,13 +39,8 @@ object LibrusStore {
     }
 
     fun save(c: Context, childId: Long, account: LibrusAccount) {
-        val grades = account.grades.map {
-            JSONObject().put("subject", it.subject).put("grade", it.grade).put("date", it.date)
-                .put("semester", it.semester).put("category", it.category).put("kind", it.kind)
-        }
-        val json = JSONObject()
+        val json = account.data.toJson()
             .put("login", account.login).put("password", account.password).put("fetchedAt", account.fetchedAt)
-            .put("grades", JSONArray(grades))
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val data = cipher.doFinal(json.toString().toByteArray())
         dir(c).mkdirs()
@@ -60,15 +54,7 @@ object LibrusStore {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 1, n))
         val json = JSONObject(String(cipher.doFinal(bytes, 1 + n, bytes.size - 1 - n)))
-        val list = json.getJSONArray("grades")
-        val grades = (0 until list.length()).map { i ->
-            val g = list.getJSONObject(i)
-            LibrusGrade(
-                g.getString("subject"), g.getString("grade"), g.getString("date"),
-                g.getInt("semester"), g.getString("category"), g.getString("kind"),
-            )
-        }
-        LibrusAccount(json.getString("login"), json.getString("password"), json.getString("fetchedAt"), grades)
+        LibrusAccount(json.getString("login"), json.getString("password"), json.getString("fetchedAt"), LibrusData.fromJson(json))
     }.getOrNull()
 
     fun delete(c: Context, childId: Long) {
