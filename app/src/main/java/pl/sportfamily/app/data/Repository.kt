@@ -72,8 +72,28 @@ class Repository(private val dao: PlannerDao) {
         dao.importEvents(childId, replace, events, daysOff.map { SchoolDayOff(it.day.toEpochDay(), it.label) })
 
     /** Zapis planu z Librusa: tylko lista wydarzeń i przypisane dzieci, reszta wydarzenia zostaje. */
-    suspend fun applyLessons(changes: List<pl.sportfamily.app.librus.LibrusTimetable.Change>) =
-        dao.applyLessons(changes.map { it.event to it.childIds })
+    suspend fun applyLessons(changes: List<pl.sportfamily.app.librus.LibrusTimetable.Change>): pl.sportfamily.app.librus.LibrusTimetable.Undo {
+        val before = changes.filter { it.event.id != 0L }.mapNotNull { c ->
+            val e = dao.getEvent(c.event.id) ?: return@mapNotNull null
+            pl.sportfamily.app.librus.LibrusTimetable.Before(e.id, e.startMinute, e.endMinute, e.notes, e.repeatDays, e.repeatUntilDay, dao.getEventChildIds(e.id))
+        }
+        val ids = dao.applyLessons(changes.map { it.event to it.childIds })
+        val added = ids.filterIndexed { i, _ -> changes[i].event.id == 0L }
+        return pl.sportfamily.app.librus.LibrusTimetable.Undo(before, added)
+    }
+
+    /** Przywraca bloki sprzed wstawienia planu i usuwa dodane. Rusza tylko bloki lekcji. */
+    suspend fun undoLessons(undo: pl.sportfamily.app.librus.LibrusTimetable.Undo) {
+        suspend fun lessons(id: Long) = dao.getEvent(id)?.takeIf {
+            it.category == Category.SCHOOL && (it.schoolKind == null || it.schoolKind == SchoolKind.LESSONS)
+        }
+        val restored = undo.changed.mapNotNull { b ->
+            lessons(b.id)?.copy(startMinute = b.start, endMinute = b.end, notes = b.notes, repeatDays = b.days, repeatUntilDay = b.until)
+                ?.let { it to b.childIds }
+        }
+        dao.applyLessons(restored)
+        undo.added.forEach { if (lessons(it) != null) dao.deleteEvent(it) }
+    }
 
     suspend fun addSchoolDayOff(day: LocalDate, label: String) = dao.upsertSchoolDayOff(SchoolDayOff(day.toEpochDay(), label))
     suspend fun deleteSchoolDayOff(day: LocalDate) = dao.deleteSchoolDayOff(SchoolDayOff(day.toEpochDay(), ""))

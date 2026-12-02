@@ -2,10 +2,13 @@ package pl.sportfamily.app.librus
 
 import java.time.DayOfWeek
 import java.time.LocalDate
+import org.json.JSONArray
+import org.json.JSONObject
 import pl.sportfamily.app.data.Category
 import pl.sportfamily.app.data.EventChild
 import pl.sportfamily.app.data.EventEntity
 import pl.sportfamily.app.data.SchoolKind
+import pl.sportfamily.app.domain.Lessons
 import pl.sportfamily.app.domain.Planner
 
 /**
@@ -86,11 +89,17 @@ object LibrusTimetable {
             val bit = Planner.dayBit(DayOfWeek.of(day))
             val old = reuse[bit]
             if (old == null) {
+                // Miejsce, dojazd i osoby wożące przejmujemy z dotychczasowego bloku tego dnia.
+                val from = blocks.firstOrNull { it.repeatDays and bit != 0 }
                 save += Change(
                     EventEntity(
                         title = "Szkoła", category = Category.SCHOOL, schoolKind = SchoolKind.LESSONS,
                         startDay = today.toEpochDay(), startMinute = start, endMinute = end,
                         repeatDays = bit, repeatUntilDay = until.toEpochDay(), notes = notes, importTag = TAG,
+                        placeName = from?.placeName.orEmpty(), address = from?.address.orEmpty(),
+                        travelMinutes = from?.travelMinutes ?: 0, bufferMinutes = from?.bufferMinutes ?: 10,
+                        dropOffPersonId = from?.dropOffPersonId, pickUpPersonId = from?.pickUpPersonId,
+                        noTransport = from?.noTransport ?: false,
                     ),
                     listOf(childId),
                 )
@@ -100,5 +109,83 @@ object LibrusTimetable {
             }
         }
         return Result(save, week.map { it.first })
+    }
+
+    data class DayPreview(val day: Int, val now: List<String>, val after: String)
+
+    private fun describe(e: EventEntity): String {
+        val subjects = Lessons.parse(e.notes).map { it.subject }
+        return if (subjects.isEmpty()) "${e.title} ${hm(e.startMinute)}-${hm(e.endMinute)}" else subjects.joinToString(", ")
+    }
+
+    /** Podgląd przed zapisem: dzień po dniu, co jest teraz i co będzie. */
+    fun preview(
+        lessons: List<LibrusLesson>,
+        events: List<EventEntity>,
+        links: List<EventChild>,
+        childId: Long,
+        today: LocalDate,
+    ): List<DayPreview> {
+        val mine = links.filter { it.childId == childId }.map { it.eventId }.toSet()
+        return lessons.filter { it.day in 1..5 }.groupBy { it.day }.toSortedMap().map { (day, list) ->
+            val bit = Planner.dayBit(DayOfWeek.of(day))
+            val now = events.filter {
+                isLessons(it) && it.id in mine && it.repeatDays and bit != 0 && (it.repeatUntilDay ?: Long.MAX_VALUE) >= today.toEpochDay()
+            }.map(::describe)
+            DayPreview(day, now, list.sortedBy { minutes(it.from) }.joinToString(", ") { it.subject })
+        }
+    }
+
+    /**
+     * Cykliczne wpisy wyglądające na plan lekcji, których import nie rozpoznaje (blok bez dziecka albo
+     * szkoła wpisana jako inny rodzaj). Zostaną obok nowych bloków, więc ostrzegamy.
+     */
+    fun possibleDuplicates(
+        days: List<Int>,
+        events: List<EventEntity>,
+        links: List<EventChild>,
+        childId: Long,
+        today: LocalDate,
+    ): List<String> {
+        val mask = days.fold(0) { m, d -> m or Planner.dayBit(DayOfWeek.of(d)) }
+        val kidsOf = links.groupBy({ it.eventId }, { it.childId })
+        return events.filter { e ->
+            val kids = kidsOf[e.id].orEmpty()
+            val title = e.title.lowercase()
+            val looksLikeSchool = (e.category == Category.SCHOOL && e.schoolKind != SchoolKind.OUTING) ||
+                "szkoła" in title || "lekcj" in title
+            e.repeatDays and mask != 0 && (e.repeatUntilDay ?: Long.MAX_VALUE) >= today.toEpochDay() &&
+                looksLikeSchool && (kids.isEmpty() || childId in kids) && !(isLessons(e) && childId in kids)
+        }.map { "${it.title} ${hm(it.startMinute)}-${hm(it.endMinute)}" }.distinct()
+    }
+
+    /** Pola bloku, które import potrafi zmienić. */
+    data class Before(val id: Long, val start: Int, val end: Int, val notes: String, val days: Int, val until: Long?, val childIds: List<Long>)
+
+    /** Zapis do cofnięcia ostatniego wstawienia: poprzednie wartości i id dodanych bloków. */
+    data class Undo(val changed: List<Before>, val added: List<Long>) {
+        fun toJson(): String = JSONObject()
+            .put("added", JSONArray(added))
+            .put("changed", JSONArray(changed.map { b ->
+                JSONObject().put("id", b.id).put("start", b.start).put("end", b.end).put("notes", b.notes)
+                    .put("days", b.days).put("until", b.until ?: -1L).put("kids", JSONArray(b.childIds))
+            }))
+            .toString()
+
+        companion object {
+            fun fromJson(text: String): Undo? = runCatching {
+                val j = JSONObject(text)
+                fun longs(a: JSONArray) = (0 until a.length()).map { a.getLong(it) }
+                Undo(
+                    j.getJSONArray("changed").objects().map { b ->
+                        Before(
+                            b.getLong("id"), b.getInt("start"), b.getInt("end"), b.getString("notes"), b.getInt("days"),
+                            b.getLong("until").takeIf { it >= 0 }, longs(b.getJSONArray("kids")),
+                        )
+                    },
+                    longs(j.getJSONArray("added")),
+                )
+            }.getOrNull()
+        }
     }
 }

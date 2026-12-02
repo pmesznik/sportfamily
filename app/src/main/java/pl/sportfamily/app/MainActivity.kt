@@ -264,7 +264,8 @@ private fun App(vm: MainViewModel = viewModel()) {
             composable("school") {
                 pl.sportfamily.app.ui.school.SchoolScreen(
                     data = d, today = today, contentPadding = pad,
-                    onBack = { nav.popBackStack() }, onApplyLessons = { vm.applyLessons(it) },
+                    onBack = { nav.popBackStack() }, onApplyLessons = { id, changes -> vm.applyLessons(id, changes) },
+                    canUndo = vm.planUndo.collectAsState().value, onUndoLessons = { vm.undoLessons(it) },
                 )
             }
             composable("children") {

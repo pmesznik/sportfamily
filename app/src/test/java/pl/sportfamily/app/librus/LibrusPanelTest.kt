@@ -113,4 +113,19 @@ class LibrusPanelTest {
         assertTrue(added.all { it.childIds == listOf(1L) })
         assertTrue(r.save.none { it.event.id == 9L })
     }
+
+    @Test
+    fun manualWeekBlockKeepsTransportAndPreviewShowsIt() {
+        val manual = block(5, 31).copy(notes = "1. 8:00-8:45 Chemia", travelMinutes = 20, dropOffPersonId = 3)
+        val loose = block(7, 1).copy(title = "Lekcje")
+        val events = listOf(manual, loose)
+        val links = listOf(EventChild(5, 1))
+        val added = LibrusTimetable.merge(plan, events, links, 1, today, until).save.single { it.event.id == 0L }.event
+        assertEquals(20, added.travelMinutes)
+        assertEquals(3L, added.dropOffPersonId)
+        assertEquals(listOf("Chemia"), LibrusTimetable.preview(plan, events, links, 1, today).single().now)
+        assertEquals(1, LibrusTimetable.possibleDuplicates(listOf(1), events, links, 1, today).size)
+        val undo = LibrusTimetable.Undo(listOf(LibrusTimetable.Before(5, 480, 600, "a\nb", 31, null, listOf(1L))), listOf(9L))
+        assertEquals(undo, LibrusTimetable.Undo.fromJson(undo.toJson()))
+    }
 }

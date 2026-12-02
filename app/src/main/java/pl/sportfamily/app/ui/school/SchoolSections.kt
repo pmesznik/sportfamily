@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -94,6 +96,8 @@ internal fun SchoolSections(
     today: LocalDate,
     onGrade: (LibrusGrade) -> Unit,
     onApplyLessons: (List<LibrusTimetable.Change>) -> Unit,
+    canUndo: Boolean,
+    onUndoLessons: () -> Unit,
 ) {
     val semester = school.grades.maxOfOrNull { it.semester }?.coerceIn(1, 2) ?: 1
     val roman = if (semester == 1) "I" else "II"
@@ -213,7 +217,7 @@ internal fun SchoolSections(
         }
     }
 
-    TimetableDrawer(data, school.timetable, "plan lekcji" in school.unavailable, childId, today, onApplyLessons)
+    TimetableDrawer(data, school.timetable, "plan lekcji" in school.unavailable, childId, today, onApplyLessons, canUndo, onUndoLessons)
 }
 
 private data class Soon(val date: LocalDate, val title: String, val detail: String)
@@ -394,9 +398,10 @@ private fun TimetableDrawer(
     childId: Long,
     today: LocalDate,
     onApply: (List<LibrusTimetable.Change>) -> Unit,
+    canUndo: Boolean,
+    onUndo: () -> Unit,
 ) {
     var confirm by remember { mutableStateOf(false) }
-    var done by remember { mutableStateOf(false) }
     val year = SchoolCalendar.schoolYearStart(today) + 1
     val result = remember(lessons, data.events, data.eventChildren, childId, today) {
         LibrusTimetable.merge(lessons, data.events, data.eventChildren, childId, today, SchoolCalendar.lastFridayOfJune(year))
@@ -410,19 +415,34 @@ private fun TimetableDrawer(
         if (lessons.isNotEmpty()) {
             if (result.save.isEmpty()) muted("Kalendarz ma już ten plan.")
             else Button(onClick = { confirm = true }) { Text("Wstaw plan do kalendarza") }
-            if (done) muted("Zapisano w kalendarzu.")
+        }
+        if (canUndo) {
+            muted("Plan z Librusa jest wstawiony. Cofnięcie przywróci poprzednie bloki.")
+            TextButton(onClick = onUndo) { Text("Cofnij wstawienie planu") }
         }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Wstawić plan lekcji?") },
         text = {
-            Text(
-                "Bloki \"Szkoła\" tego dziecka w dni: ${result.days.joinToString(", ") { weekDays[it - 1].lowercase() }} " +
-                    "dostaną lekcje z Librusa. Wyjścia, kartkówki i sprawdziany zostają bez zmian."
-            )
+            val preview = LibrusTimetable.preview(lessons, data.events, data.eventChildren, childId, today)
+            val doubles = LibrusTimetable.possibleDuplicates(result.days, data.events, data.eventChildren, childId, today)
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Lekcje w blokach \"Szkoła\" zostaną zastąpione. Wyjścia, kartkówki i sprawdziany zostają. Zmianę można potem cofnąć.")
+                preview.forEach { d ->
+                    Column {
+                        Text(weekDays[d.day - 1], fontWeight = FontWeight.Bold)
+                        muted("Teraz: " + d.now.joinToString("; ").ifBlank { "brak" })
+                        muted("Po: ${d.after}")
+                    }
+                }
+                if (doubles.isNotEmpty()) Text(
+                    "Uwaga, te wpisy zostaną obok nowych i mogą się powtarzać: ${doubles.joinToString(", ")}.",
+                    color = Sf.colors.error.main,
+                )
+            }
         },
-        confirmButton = { TextButton(onClick = { confirm = false; done = true; onApply(result.save) }) { Text("Wstaw") } },
+        confirmButton = { TextButton(onClick = { confirm = false; onApply(result.save) }) { Text("Wstaw") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Anuluj") } },
     )
 }
