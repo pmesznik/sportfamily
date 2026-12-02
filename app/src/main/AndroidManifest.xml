@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Tylko do pobrania pliku update.json i nowej wersji APK. -->
+    <!-- Pobranie update.json i nowej wersji APK oraz ocen z Librusa (na żądanie). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Przypomnienia: powiadomienia, dokładne alarmy (aplikacja kalendarza), ponowne ustawienie po restarcie telefonu. -->

@@ -91,4 +91,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    // W testach JVM org.json z Androida to atrapa.
+    testImplementation(libs.json)
 }

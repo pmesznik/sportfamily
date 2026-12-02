@@ -65,6 +65,7 @@ object DataTools {
         app.database.clearAllTables()
         listOf("reminders", "backup", "settings", "lock").forEach { app.deleteSharedPreferences(it) }
         pl.sportfamily.app.security.PinVault.delete()
+        pl.sportfamily.app.librus.LibrusStore.deleteAll(app)
         val launch = app.packageManager.getLaunchIntentForPackage(app.packageName)!!
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         app.startActivity(launch)
