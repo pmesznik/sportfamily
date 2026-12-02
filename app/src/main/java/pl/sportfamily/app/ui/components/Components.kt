@@ -434,12 +434,15 @@ fun LessonList(
                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = textColor,
                     modifier = Modifier.width(80.dp),
                 )
-                Text(
-                    l.subject, color = textColor, modifier = Modifier.weight(1f).padding(end = 4.dp), maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    style = if (current) MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium,
-                )
-                badges(l).forEach { ToneChip(it, sf.important, modifier = Modifier.padding(start = 4.dp)) }
+                // Plakietki idą pod przedmiotem: obok niego długa (np. "Zosia poza szkołą") ściskała nazwę do jednej litery.
+                Column(Modifier.weight(1f).padding(end = 4.dp)) {
+                    Text(
+                        l.subject, color = textColor, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        style = if (current) MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium,
+                    )
+                    badges(l).forEach { ToneChip(it, sf.important, modifier = Modifier.padding(top = 2.dp)) }
+                }
                 if (current) ToneChip("TERAZ", sf.school)
             }
         }
