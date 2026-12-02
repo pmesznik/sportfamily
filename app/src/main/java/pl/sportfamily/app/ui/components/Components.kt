@@ -255,6 +255,7 @@ fun schoolKindLabel(k: SchoolKind): String = when (k) {
     SchoolKind.HOMEWORK -> "Praca domowa"
     SchoolKind.PROJECT -> "Projekt"
     SchoolKind.SCHOOL_EVENT -> "Wydarzenie szkolne"
+    SchoolKind.OUTING -> "Wyjście w czasie lekcji"
 }
 
 /** Ikona kategorii (linia z paczki; kropkę dorysowuje [SfIcon]). */
@@ -307,7 +308,7 @@ fun eventSfIcon(e: EventEntity): ActivityIcon {
         SchoolKind.QUIZ -> "szkola-kartkowka"
         SchoolKind.HOMEWORK -> "szkola-praca-domowa"
         SchoolKind.PROJECT -> "szkola-projekt"
-        SchoolKind.SCHOOL_EVENT -> "szkola-wydarzenie"
+        SchoolKind.SCHOOL_EVENT, SchoolKind.OUTING -> "szkola-wydarzenie"
         else -> "szkola-lekcje"
     })
     return matchActivityIcon(e.title) ?: AppIconPack.values.first { it.line == categoryIcon(e.category) }
@@ -361,6 +362,8 @@ fun LessonList(
     badges: (pl.sportfamily.app.domain.Lesson) -> List<String> = { emptyList() },
     /** Stuknięcie w lekcję (null = lista tylko do odczytu). */
     onLessonClick: ((pl.sportfamily.app.domain.Lesson) -> Unit)? = null,
+    /** Numery lekcji odwołanych na czas wyjścia: kreskowane, przekreślone, z plakietką "Bez lekcji". */
+    cancelled: Set<Int> = emptySet(),
 ) {
     val sf = Sf.colors
     val state = nowMinute?.let { pl.sportfamily.app.domain.Lessons.state(lessons, it) }
@@ -373,11 +376,12 @@ fun LessonList(
                     Text("Przerwa, następna o ${hm(l.startMinute)}", style = MaterialTheme.typography.labelMedium, color = sf.school.onContainer)
                 }
             }
-            val current = state is pl.sportfamily.app.domain.LessonState.During && state.lesson == l
+            val off = l.number in cancelled
+            val current = !off && state is pl.sportfamily.app.domain.LessonState.During && state.lesson == l
             val past = nowMinute != null && l.endMinute <= nowMinute
             val textColor = when {
                 current -> sf.school.onContainer
-                past -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                off || past -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                 else -> MaterialTheme.colorScheme.onSurface
             }
             Row(
@@ -385,22 +389,24 @@ fun LessonList(
                     .fillMaxWidth()
                     .padding(vertical = 1.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (current) sf.school.container else Color.Transparent)
+                    .background(if (current) sf.school.container else if (off) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
                     .then(if (onLessonClick != null) Modifier.clickable(onClickLabel = "Dodaj kartkówkę lub sprawdzian") { onLessonClick(l) }.heightIn(min = 40.dp) else Modifier)
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val strike = if (off) androidx.compose.ui.text.style.TextDecoration.LineThrough else androidx.compose.ui.text.style.TextDecoration.None
                 Text("${l.number}.", style = MaterialTheme.typography.labelMedium, color = textColor, modifier = Modifier.width(20.dp))
                 Text(
                     "${hm(l.startMinute)}-${hm(l.endMinute)}",
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = textColor,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", textDecoration = strike), color = textColor,
                     modifier = Modifier.width(80.dp),
                 )
                 Text(
                     l.subject, color = textColor, modifier = Modifier.weight(1f).padding(end = 4.dp), maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    style = if (current) MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium,
+                    style = (if (current) MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium).copy(textDecoration = strike),
                 )
+                if (off) ToneChip("Bez lekcji", sf.school, modifier = Modifier.padding(start = 4.dp))
                 badges(l).forEach { ToneChip(it, sf.important, modifier = Modifier.padding(start = 4.dp)) }
                 if (current) ToneChip("TERAZ", sf.school)
             }

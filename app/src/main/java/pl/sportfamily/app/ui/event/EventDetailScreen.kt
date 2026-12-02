@@ -161,6 +161,7 @@ fun EventDetailScreen(
                             lessons, if (day == now.toLocalDate()) now.hour * 60 + now.minute else null,
                             badges = { l -> pl.sportfamily.app.domain.SchoolTasks.forLesson(l, day, kids, dayOcc).mapNotNull { it.event.schoolKind }.map { pl.sportfamily.app.domain.SchoolTasks.label(it) } },
                             onLessonClick = { lessonMenu = it },
+                            cancelled = pl.sportfamily.app.domain.SchoolTasks.cancelledLessons(lessons, day, kids, dayOcc),
                         )
                         Text("Stuknij przedmiot, żeby dodać kartkówkę, sprawdzian, pracę domową albo projekt.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

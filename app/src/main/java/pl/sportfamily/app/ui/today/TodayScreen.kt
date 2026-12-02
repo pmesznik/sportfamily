@@ -152,6 +152,10 @@ fun TodayScreen(
             ToneChip(text, Sf.colors.school, AppIcons.dzienWolny, Modifier.padding(bottom = 10.dp))
         }
 
+        pl.sportfamily.app.domain.SchoolTasks.cancelledSummary(today, todayOcc)?.let { nums ->
+            item(key = "outing") { ToneChip("Dziś bez lekcji $nums: wyjście", Sf.colors.school, AppIcons.dzienWolny, Modifier.padding(bottom = 10.dp)) }
+        }
+
         conflicts.take(2).forEach { c -> item(key = "c_${c.kind}_${c.a.key}_${c.b?.key}") { ConflictBanner(c, today) { onOpen(c.a) }; VSpace(8.dp) } }
 
         if (next != null) {
@@ -176,7 +180,7 @@ fun TodayScreen(
                     nowShown = true
                     item(key = "now") { NowLine(now) }
                 }
-                item(key = row.key) { TimelineRow(row, now, onClick = { onOpen(row.occ) }) }
+                item(key = row.key) { TimelineRow(row, now, todayOcc, onClick = { onOpen(row.occ) }) }
             }
             if (!nowShown) item(key = "now") { NowLine(now) }
         }
@@ -387,7 +391,7 @@ private fun NowLine(now: LocalDateTime) {
 }
 
 @Composable
-private fun TimelineRow(row: TimelineItem, now: LocalDateTime, onClick: () -> Unit) {
+private fun TimelineRow(row: TimelineItem, now: LocalDateTime, dayOcc: List<Occurrence>, onClick: () -> Unit) {
     val sf = Sf.colors
     val o = row.occ
     val past = if (row.travel) row.time.isBefore(now) else o.end.isBefore(now)
@@ -452,6 +456,7 @@ private fun TimelineRow(row: TimelineItem, now: LocalDateTime, onClick: () -> Un
                                     lessons,
                                     nowMinute = if (o.date == now.toLocalDate()) now.hour * 60 + now.minute else null,
                                     modifier = Modifier.padding(top = 8.dp),
+                                    cancelled = pl.sportfamily.app.domain.SchoolTasks.cancelledLessons(lessons, o.date, o.children.map { it.id }.toSet(), dayOcc),
                                 )
                             }
                         }

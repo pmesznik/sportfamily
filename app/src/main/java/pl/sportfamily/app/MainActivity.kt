@@ -20,6 +20,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -161,6 +163,8 @@ private fun App(vm: MainViewModel = viewModel()) {
     var calendarDay by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var childRequest by rememberSaveable { mutableStateOf(false) }
     var taskRequest by rememberSaveable { mutableStateOf(false) }
+    var addMenu by rememberSaveable { mutableStateOf(false) }
+    var outingSheet by rememberSaveable { mutableStateOf(false) }
 
     fun go(r: String) = nav.navigate(r) {
         popUpTo("today") { saveState = true }
@@ -172,6 +176,43 @@ private fun App(vm: MainViewModel = viewModel()) {
     if (d == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
+    }
+
+    val addDay = if (route == "calendar") calendarDay else today
+    if (addMenu) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { addMenu = false },
+            title = { Text("Dodaj") },
+            text = {
+                Column {
+                    androidx.compose.material3.TextButton(
+                        onClick = { addMenu = false; outingSheet = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) { Text("Wyjście w czasie lekcji", modifier = Modifier.fillMaxWidth()) }
+                    androidx.compose.material3.TextButton(
+                        onClick = { addMenu = false; nav.navigate("edit?id=-1&day=${addDay.toEpochDay()}") },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) { Text("Inne wydarzenie", modifier = Modifier.fillMaxWidth()) }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { addMenu = false }) { Text("Anuluj") } },
+        )
+    }
+    if (outingSheet) {
+        val dayOcc = remember(d, addDay) { pl.sportfamily.app.domain.Planner.occurrences(d, addDay, addDay) }
+        pl.sportfamily.app.ui.event.OutingSheet(
+            day = addDay, children = d.children,
+            lessonsFor = { kidIds ->
+                dayOcc.filter { o ->
+                    o.date == addDay && o.event.category == pl.sportfamily.app.data.Category.SCHOOL &&
+                        (o.event.schoolKind == null || o.event.schoolKind == pl.sportfamily.app.data.SchoolKind.LESSONS) &&
+                        (o.children.isEmpty() || o.children.any { it.id in kidIds })
+                }.flatMap { pl.sportfamily.app.domain.Lessons.parse(it.event.notes) }.distinctBy { it.number }.sortedBy { it.startMinute }
+            },
+            onDismiss = { outingSheet = false },
+            onSave = { e, kids -> outingSheet = false; vm.saveEvent(e, kids, emptyList()) },
+        )
     }
 
     Scaffold(
@@ -206,7 +247,7 @@ private fun App(vm: MainViewModel = viewModel()) {
         floatingActionButton = {
             when (route) {
                 "today", "calendar" -> ExtendedFloatingActionButton(
-                    onClick = { nav.navigate("edit?id=-1&day=${(if (route == "calendar") calendarDay else today).toEpochDay()}") },
+                    onClick = { addMenu = true },
                     icon = { SfIcon(AppIcons.dodaj, null) }, text = { Text("Dodaj") },
                     containerColor = Sf.colors.accent, contentColor = Sf.colors.onAccent,
                 )

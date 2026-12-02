@@ -8,8 +8,8 @@ import androidx.room.PrimaryKey
 
 enum class Category { SPORT, SCHOOL, EXTRA, FAMILY, IMPORTANT }
 
-/** Rodzaj terminu szkolnego, tylko dla kategorii SCHOOL. */
-enum class SchoolKind { LESSONS, TEST, QUIZ, HOMEWORK, PROJECT, SCHOOL_EVENT }
+/** Rodzaj terminu szkolnego, tylko dla kategorii SCHOOL. OUTING: wyjście poza szkołę w czasie lekcji (lekcje w tym czasie odpadają). */
+enum class SchoolKind { LESSONS, TEST, QUIZ, HOMEWORK, PROJECT, SCHOOL_EVENT, OUTING }
 
 @Entity(tableName = "children")
 data class Child(

@@ -195,6 +195,9 @@ fun CalendarScreen(
                     if (offLabel != null) {
                         ToneChip("Bez lekcji: $offLabel", Sf.colors.school, AppIcons.dzienWolny, Modifier.padding(bottom = 8.dp))
                     }
+                    pl.sportfamily.app.domain.SchoolTasks.cancelledSummary(day, dayOcc)?.let { nums ->
+                        ToneChip("Bez lekcji $nums: wyjście", Sf.colors.school, AppIcons.dzienWolny, Modifier.padding(bottom = 8.dp))
+                    }
                     if (dayOcc.isEmpty()) Text("Nic nie zaplanowano.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 dayOcc.forEach { o ->
