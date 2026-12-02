@@ -1,5 +1,6 @@
 package pl.sportfamily.app.librus
 
+import android.util.Log
 import java.io.IOException
 import java.net.CookieManager
 import java.net.CookiePolicy
@@ -17,6 +18,7 @@ class LibrusException(message: String) : IOException(message)
  * i odczyt JSON z gateway/api/2.0. Ciasteczka żyją tylko w pamięci, przez jedno pobranie.
  */
 object LibrusClient {
+    private const val TAG = "Librus"
     private const val AUTH = "https://api.librus.pl/OAuth/Authorization?client_id=46"
     private const val GRANT = "https://api.librus.pl/OAuth/Authorization/Grant?client_id=46"
     private const val API = "https://synergia.librus.pl/gateway/api/2.0/"
@@ -24,10 +26,31 @@ object LibrusClient {
     suspend fun fetchGrades(login: String, password: String): List<LibrusGrade> = withContext(Dispatchers.IO) {
         val session = Session()
         session.request("$AUTH&response_type=code&scope=mydata")
-        session.request(AUTH, form = mapOf("action" to "login", "login" to login, "pass" to password))
-        session.request(GRANT)
-        if (session.request("${API}Auth/TokenInfo/").first != 200) {
-            throw LibrusException("Nie udało się zalogować. Sprawdź login i hasło Synergii. Librus może też wymagać weryfikacji na stronie.")
+        val (loginCode, loginBody) = session.request(AUTH, form = mapOf("action" to "login", "login" to login, "pass" to password))
+        val answer = runCatching { org.json.JSONObject(loginBody) }.getOrNull()
+        Log.w(TAG, "logowanie: kod $loginCode, status ${answer?.optString("status")}")
+        if (answer?.optString("status") == "error") {
+            val reason = answer.optJSONArray("errors")?.optJSONObject(0)?.optString("message").orEmpty()
+            throw LibrusException("Librus odrzucił logowanie: ${reason.ifBlank { "kod $loginCode" }}")
+        }
+        // Po poprawnym haśle Librus podaje następny krok w polu goTo.
+        val goTo = answer?.optString("goTo").orEmpty()
+        if (goTo.isNotEmpty()) {
+            val step = session.request(URL(URL(AUTH), goTo).toString()).first
+            Log.w(TAG, "krok goTo ${goTo.substringBefore('?')}: kod $step")
+        }
+        var first = session.request("${API}Grades")
+        if (first.first != 200) {
+            Log.w(TAG, "Grades przed Grant: kod ${first.first}")
+            session.request(GRANT)
+            first = session.request("${API}Grades")
+        }
+        if (first.first != 200) {
+            Log.w(TAG, "Grades po Grant: kod ${first.first}")
+            throw LibrusException(
+                "Nie udało się otworzyć dziennika (logowanie $loginCode, oceny ${first.first}). " +
+                    "Librus może wymagać dodatkowej weryfikacji na stronie."
+            )
         }
         fun get(path: String): String {
             val (code, body) = session.request(API + path)
@@ -35,7 +58,7 @@ object LibrusClient {
             return body
         }
         try {
-            LibrusParser.grades(get("Grades"), get("Subjects"), get("Grades/Categories"))
+            LibrusParser.grades(first.second, get("Subjects"), get("Grades/Categories"))
         } catch (e: org.json.JSONException) {
             throw LibrusException("Librus zwrócił dane w nieznanym formacie.")
         }
