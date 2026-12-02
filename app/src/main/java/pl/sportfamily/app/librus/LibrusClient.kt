@@ -19,13 +19,15 @@ class LibrusException(message: String) : IOException(message)
  */
 object LibrusClient {
     private const val TAG = "Librus"
+    private const val START = "https://synergia.librus.pl/loguj/portalRodzina"
     private const val AUTH = "https://api.librus.pl/OAuth/Authorization?client_id=46"
     private const val GRANT = "https://api.librus.pl/OAuth/Authorization/Grant?client_id=46"
     private const val API = "https://synergia.librus.pl/gateway/api/2.0/"
 
     suspend fun fetchGrades(login: String, password: String): List<LibrusGrade> = withContext(Dispatchers.IO) {
         val session = Session()
-        session.request("$AUTH&response_type=code&scope=mydata")
+        // Start od strony Synergii: ustawia ciasteczka sesji i parametr state dla OAuth.
+        session.request("$START?v=${System.currentTimeMillis() / 1000}")
         val (loginCode, loginBody) = session.request(AUTH, form = mapOf("action" to "login", "login" to login, "pass" to password))
         val answer = runCatching { org.json.JSONObject(loginBody) }.getOrNull()
         Log.w(TAG, "logowanie: kod $loginCode, status ${answer?.optString("status")}")
@@ -89,7 +91,11 @@ object LibrusClient {
                         c.outputStream.use { it.write(data.toByteArray()) }
                     }
                     val code = c.responseCode
+                    // Bez parametrów i ciasteczek: tylko adres i kod, do diagnozy.
+                    Log.w(TAG, "${url.host}${url.path} -> $code")
                     cookies.put(url.toURI(), c.headerFields.filterKeys { it != null })
+                    // Wersja 1 dawałaby nagłówek Cookie w formacie, którego serwery nie czytają.
+                    cookies.cookieStore.cookies.forEach { it.version = 0 }
                     val next = c.getHeaderField("Location")
                     if (code in 300..399 && next != null) {
                         url = URL(url, next)
