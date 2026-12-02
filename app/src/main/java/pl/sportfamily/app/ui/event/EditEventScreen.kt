@@ -374,11 +374,11 @@ fun EditEventScreen(
                     if (dayLessons.isNotEmpty()) {
                         Text("Wyjście od lekcji", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            dayLessons.forEach { l -> FilterChip(selected = start == l.startMinute, onClick = { start = l.startMinute; if (end <= start) end = l.endMinute }, label = { Text("${l.number}.") }, modifier = Modifier.heightIn(min = 40.dp)) }
+                            dayLessons.forEach { l -> FilterChip(selected = start == l.startMinute, onClick = { start = l.startMinute; if (end <= start) end = l.endMinute }, label = { Text("${l.number}. ${l.subject.take(10)}") }, modifier = Modifier.heightIn(min = 40.dp)) }
                         }
                         Text("Do końca lekcji", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            dayLessons.forEach { l -> FilterChip(selected = end == l.endMinute, onClick = { end = l.endMinute; if (start >= end) start = l.startMinute }, label = { Text("${l.number}.") }, modifier = Modifier.heightIn(min = 40.dp)) }
+                            dayLessons.forEach { l -> FilterChip(selected = end == l.endMinute, onClick = { end = l.endMinute; if (start >= end) start = l.startMinute }, label = { Text("${l.number}. ${l.subject.take(10)}") }, modifier = Modifier.heightIn(min = 40.dp)) }
                         }
                         Text("Lekcje w tym czasie znikną z planu dziecka. Godziny możesz też wpisać niżej ręcznie.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                     }

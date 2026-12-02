@@ -187,6 +187,11 @@ fun CalendarScreen(
                 val dayOcc = visible.filter { it.overlapsDay(day) }
                 val offLabel = daysOff[day]?.takeIf { day.dayOfWeek.value <= 5 }
                 item(key = "h$day") {
+                    // Plakietki "kto bez których lekcji" z powodu wyjścia; dzieci z tym samym zestawem razem.
+                    val lost = remember(data, day, hiddenChildren) {
+                        Planner.lessonsLost(data, day).filterKeys { it.id !in hiddenChildren }.entries
+                            .groupBy({ it.value }, { it.key.name })
+                    }
                     val hasConflict = dayOcc.any { it.key in conflictKeys }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp)) {
                         Text(
@@ -198,6 +203,9 @@ fun CalendarScreen(
                     }
                     if (offLabel != null) {
                         ToneChip("Bez lekcji: $offLabel", Sf.colors.school, AppIcons.dzienWolny, Modifier.padding(bottom = 8.dp))
+                    }
+                    lost.forEach { (numbers, names) ->
+                        ToneChip("${names.joinToString(", ")}: bez lekcji ${Planner.numbersLabel(numbers)}", Sf.colors.school, AppIcons.dzienWolny, Modifier.padding(bottom = 8.dp))
                     }
                     if (dayOcc.isEmpty()) Text("Nic nie zaplanowano.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

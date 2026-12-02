@@ -52,6 +52,25 @@ class OutingTest {
         assertEquals(setOf(mon.plusDays(2)), schoolDays.toSet()) // środa
     }
 
+    @Test fun lessonsLostNamesOnlyTheChildWhoLeaves() {
+        val cinema = EventEntity(id = 2L, title = "Kino", category = Category.SCHOOL, schoolKind = SchoolKind.OUTING,
+            startDay = mon.toEpochDay(), startMinute = 10 * 60, endMinute = 11 * 60 + 45)
+        val data = PlannerData(children = listOf(kid, other), events = listOf(school, cinema),
+            eventChildren = listOf(EventChild(1L, 1), EventChild(1L, 2), EventChild(2L, 1)))
+        assertEquals(mapOf(kid to setOf(3, 4)), Planner.lessonsLost(data, mon))
+        assertTrue(Planner.lessonsLost(data, mon.plusDays(1)).isEmpty())
+    }
+
+    @Test fun lessonsLostWorksWhenTheWholeSchoolBlockDisappears() {
+        val trip = EventEntity(id = 3L, title = "Wycieczka", category = Category.SCHOOL, schoolKind = SchoolKind.OUTING,
+            startDay = mon.toEpochDay(), endDay = mon.plusDays(1).toEpochDay(), allDay = true)
+        val data = PlannerData(children = listOf(kid, other), events = listOf(school, trip),
+            eventChildren = listOf(EventChild(1L, 1), EventChild(1L, 2), EventChild(3L, 1), EventChild(3L, 2)))
+        val lost = Planner.lessonsLost(data, mon.plusDays(1))
+        assertEquals(setOf(kid, other), lost.keys)
+        assertEquals("1-5", Planner.numbersLabel(lost.getValue(kid)))
+    }
+
     @Test fun familyTripLastsDaysAndNeedsNoSchool() {
         val trip = EventEntity(id = 4L, title = "Zakopane", category = Category.TRIP, startDay = mon.toEpochDay(),
             endDay = mon.plusDays(3).toEpochDay(), allDay = true)

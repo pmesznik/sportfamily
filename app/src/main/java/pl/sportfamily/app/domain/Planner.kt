@@ -228,11 +228,7 @@ object Planner {
                 // Bez rozpisanych lekcji: blok znika, gdy wyjście obejmuje cały jego czas.
                 return@mapNotNull if (mine.any { !it.start.isAfter(o.start) && !it.end.isBefore(o.end) }) null else o
             }
-            fun skippedBy(c: Child): Set<Int> = lessons.filter { l ->
-                val ls = o.date.atStartOfDay().plusMinutes(l.startMinute.toLong())
-                val le = o.date.atStartOfDay().plusMinutes(l.endMinute.toLong())
-                outings.any { out -> out.children.any { it.id == c.id } && out.start.isBefore(le) && out.end.isAfter(ls) }
-            }.map { it.number }.toSet()
+            fun skippedBy(c: Child): Set<Int> = lessons.filter { coveredByOuting(it, o.date, c, outings) }.map { it.number }.toSet()
             val perChild = o.children.associateWith { skippedBy(it) }
             // Znika to, czego nie ma żadne dziecko z bloku; reszta dostaje oznaczenie, kto jest poza szkołą.
             val skipped = perChild.values.reduce { a, b -> a intersect b }
@@ -245,6 +241,36 @@ object Planner {
                 else -> o.copy(skippedLessons = skipped, awayByLesson = away)
             }
         }
+    }
+
+    private fun coveredByOuting(l: Lesson, day: LocalDate, c: Child, outings: List<Occurrence>): Boolean {
+        val ls = day.atStartOfDay().plusMinutes(l.startMinute.toLong())
+        val le = day.atStartOfDay().plusMinutes(l.endMinute.toLong())
+        return outings.any { out -> out.children.any { it.id == c.id } && out.start.isBefore(le) && out.end.isAfter(ls) }
+    }
+
+    /**
+     * Które lekcje tracą dzieci tego dnia przez wyjścia i wyjazdy. Liczone z planu sprzed wyjść,
+     * bo blok szkoły, z którego nic nie zostaje, znika z [occurrences].
+     */
+    fun lessonsLost(data: PlannerData, day: LocalDate): Map<Child, Set<Int>> {
+        val outings = occurrences(data, day, day).filter { it.isOuting }
+        if (outings.isEmpty()) return emptyMap()
+        val ids = outings.map { it.event.id }.toSet()
+        val blocks = occurrences(data.copy(events = data.events.filterNot { it.id in ids }), day, day)
+            .filter { isLessonBlock(it) && it.date == day }
+        return outings.flatMap { it.children }.distinctBy { it.id }.associateWith { c ->
+            blocks.filter { b -> b.children.any { it.id == c.id } }
+                .flatMap { Lessons.parse(it.event.notes) }
+                .filter { coveredByOuting(it, day, c, outings) }
+                .map { it.number }.toSortedSet()
+        }.filterValues { it.isNotEmpty() }
+    }
+
+    /** "3-5" dla trzech i więcej kolejnych numerów, inaczej "3, 5". */
+    fun numbersLabel(numbers: Set<Int>): String {
+        val l = numbers.sorted()
+        return if (l.size > 2 && l.last() - l.first() == l.size - 1) "${l.first()}-${l.last()}" else l.joinToString(", ")
     }
 
     /** Maks. przerwa, w której dziecko zostaje na miejscu między zajęciami w tym samym miejscu. */
