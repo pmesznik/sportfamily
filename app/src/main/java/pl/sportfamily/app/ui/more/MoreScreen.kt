@@ -143,6 +143,8 @@ fun MoreScreen(
 
         MoreDrawer("Szkoła: dni wolne", "Ferie, dni bez lekcji") { SchoolDaysSection(data, java.time.LocalDate.now(), onAddDayOff, onDeleteDayOff) }
 
+        MoreDrawer("Librus: oceny", "Oceny dzieci, tylko odczyt") { LibrusSection(data.children, gate) }
+
         MoreDrawer("Ikony zajęć", "Jak aplikacja dobiera ikony i jakie są dostępne") { ActivityIconsSection() }
 
         MoreDrawer("Plan z Excela", "Wczytaj plan lekcji z arkusza lub zapisz plan do arkusza") {
