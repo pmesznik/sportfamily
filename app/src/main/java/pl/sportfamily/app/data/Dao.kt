@@ -112,6 +112,16 @@ interface PlannerDao {
         return events.size
     }
 
+    /** Aktualizacja bloków lekcji bez ruszania list rzeczy, dorosłych i ustawień dni. */
+    @Transaction
+    suspend fun applyLessons(changes: List<Pair<EventEntity, List<Long>>>) {
+        changes.forEach { (e, kids) ->
+            val id = if (e.id == 0L) insertEvent(e) else { updateEvent(e); e.id }
+            clearEventChildren(id)
+            insertEventChildren(kids.map { EventChild(id, it) })
+        }
+    }
+
     // Dni wolne od lekcji (ręczne)
     @Query("SELECT * FROM school_days_off ORDER BY day")
     fun observeSchoolDaysOff(): Flow<List<SchoolDayOff>>

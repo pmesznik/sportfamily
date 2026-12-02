@@ -75,6 +75,7 @@ fun MoreScreen(
     onDismissImport: () -> Unit = {},
     onAddDayOff: (java.time.LocalDate, String) -> Unit = { _, _ -> },
     onDeleteDayOff: (java.time.LocalDate) -> Unit = {},
+    onOpenSchool: () -> Unit = {},
 ) {
     val pickFile = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
@@ -143,7 +144,7 @@ fun MoreScreen(
 
         MoreDrawer("Szkoła: dni wolne", "Ferie, dni bez lekcji") { SchoolDaysSection(data, java.time.LocalDate.now(), onAddDayOff, onDeleteDayOff) }
 
-        MoreDrawer("Librus: oceny", "Oceny dzieci, tylko odczyt") { LibrusSection(data.children, gate) }
+        MoreDrawer("Librus", "Konta dzieci i panel Szkoła, tylko odczyt") { LibrusSection(data.children, gate, onOpenSchool) }
 
         MoreDrawer("Ikony zajęć", "Jak aplikacja dobiera ikony i jakie są dostępne") { ActivityIconsSection() }
 

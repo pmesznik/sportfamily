@@ -71,6 +71,10 @@ class Repository(private val dao: PlannerDao) {
     suspend fun importPlan(childId: Long, replace: Boolean, events: List<Pair<EventEntity, List<Long>>>, daysOff: List<pl.sportfamily.app.domain.CustomDayOff>) =
         dao.importEvents(childId, replace, events, daysOff.map { SchoolDayOff(it.day.toEpochDay(), it.label) })
 
+    /** Zapis planu z Librusa: tylko lista wydarzeń i przypisane dzieci, reszta wydarzenia zostaje. */
+    suspend fun applyLessons(changes: List<pl.sportfamily.app.librus.LibrusTimetable.Change>) =
+        dao.applyLessons(changes.map { it.event to it.childIds })
+
     suspend fun addSchoolDayOff(day: LocalDate, label: String) = dao.upsertSchoolDayOff(SchoolDayOff(day.toEpochDay(), label))
     suspend fun deleteSchoolDayOff(day: LocalDate) = dao.deleteSchoolDayOff(SchoolDayOff(day.toEpochDay(), ""))
 

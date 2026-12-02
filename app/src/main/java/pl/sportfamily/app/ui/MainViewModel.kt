@@ -65,6 +65,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun seedDemo() = viewModelScope.launch { repo.seedDemo() }
 
+    fun applyLessons(changes: List<pl.sportfamily.app.librus.LibrusTimetable.Change>) = viewModelScope.launch { repo.applyLessons(changes) }
+
     fun addSchoolDayOff(day: LocalDate, label: String) = viewModelScope.launch { repo.addSchoolDayOff(day, label) }
     fun deleteSchoolDayOff(day: LocalDate) = viewModelScope.launch { repo.deleteSchoolDayOff(day) }
 
