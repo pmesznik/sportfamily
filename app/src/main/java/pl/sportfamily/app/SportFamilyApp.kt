@@ -25,6 +25,7 @@ class SportFamilyApp : Application() {
         pl.sportfamily.app.notify.Notifier.createChannels(this)
         pl.sportfamily.app.notify.ReminderSettings.load(this)
         pl.sportfamily.app.widget.WidgetSettings.load(this)
+        pl.sportfamily.app.security.AppLock.load(this)
         pl.sportfamily.app.ui.theme.ThemeSettings.load(this)
         // Każda zmiana danych (nowe zajęcia, odwołanie, odhaczona rzecz) przelicza przypomnienia i widżet.
         appScope.launch {

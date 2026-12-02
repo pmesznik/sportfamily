@@ -1,5 +1,6 @@
 package pl.sportfamily.app.ui.calendar
 
+import androidx.compose.material.icons.rounded.Search
 import pl.sportfamily.app.ui.components.AppIcons
 import pl.sportfamily.app.ui.components.SfIcon
 
@@ -33,7 +34,7 @@ import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import pl.sportfamily.app.ui.components.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pl.sportfamily.app.data.Category
+import pl.sportfamily.app.data.asMember
 import pl.sportfamily.app.domain.Occurrence
 import pl.sportfamily.app.domain.Planner
 import pl.sportfamily.app.domain.PlannerData
@@ -89,6 +91,7 @@ fun CalendarScreen(
     selected: LocalDate,
     onSelect: (LocalDate) -> Unit,
     onOpen: (Occurrence) -> Unit,
+    onSearch: () -> Unit = {},
 ) {
     var mode by rememberSaveable { mutableIntStateOf(0) } // 0 tydzień, 1 miesiąc
     var hiddenChildren by rememberSaveable { mutableStateOf(setOf<Long>()) }
@@ -103,7 +106,7 @@ fun CalendarScreen(
     val visible = remember(all, hiddenChildren, hiddenCats) {
         all.filter { o ->
             o.event.category.name !in hiddenCats &&
-                (o.children.isEmpty() || o.children.any { it.id !in hiddenChildren })
+                (o.attendees.isEmpty() || o.attendees.any { it.id !in hiddenChildren })
         }
     }
     val conflicts = remember(visible) { Planner.conflicts(visible) }
@@ -138,6 +141,7 @@ fun CalendarScreen(
                         style = MaterialTheme.typography.headlineMedium,
                     )
                 }
+                IconButton(onClick = onSearch) { SfIcon(androidx.compose.material.icons.Icons.Rounded.Search, "Szukaj zajęć, kartkówek, sprawdzianów") }
                 IconButton(onClick = { onSelect(if (mode == 0) selected.minusWeeks(1) else selected.minusMonths(1)) }) { SfIcon(AppIcons.poprzedni, "Wcześniej") }
                 IconButton(onClick = { onSelect(if (mode == 0) selected.plusWeeks(1) else selected.plusMonths(1)) }) { SfIcon(AppIcons.nastepny, "Później") }
             }
@@ -152,7 +156,7 @@ fun CalendarScreen(
         }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(data.children, key = { "k${it.id}" }) { c ->
+                items(data.children + data.family.map { it.asMember() }, key = { "k${it.id}" }) { c ->
                     val on = c.id !in hiddenChildren
                     FilterChip(
                         selected = on,
@@ -169,7 +173,7 @@ fun CalendarScreen(
                         onClick = { hiddenCats = if (on) hiddenCats + cat.name else hiddenCats - cat.name },
                         label = { Text(categoryLabel(cat)) },
                         leadingIcon = { SfIcon(categoryIcon(cat), null, tint = Sf.colors.of(cat).main, modifier = Modifier.size(18.dp)) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        tone = Sf.colors.of(cat),
                         modifier = Modifier.heightIn(min = 40.dp),
                     )
                 }
@@ -183,6 +187,11 @@ fun CalendarScreen(
                 val dayOcc = visible.filter { it.overlapsDay(day) }
                 val offLabel = daysOff[day]?.takeIf { day.dayOfWeek.value <= 5 }
                 item(key = "h$day") {
+                    // Plakietki "kto bez których lekcji" z powodu wyjścia; dzieci z tym samym zestawem razem.
+                    val lost = remember(data, day, hiddenChildren) {
+                        Planner.lessonsLost(data, day).filterKeys { it.id !in hiddenChildren }.entries
+                            .groupBy({ it.value }, { it.key.name })
+                    }
                     val hasConflict = dayOcc.any { it.key in conflictKeys }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp)) {
                         Text(
@@ -194,6 +203,9 @@ fun CalendarScreen(
                     }
                     if (offLabel != null) {
                         ToneChip("Bez lekcji: $offLabel", Sf.colors.school, AppIcons.dzienWolny, Modifier.padding(bottom = 8.dp))
+                    }
+                    lost.forEach { (numbers, names) ->
+                        ToneChip("${names.joinToString(", ")}: bez lekcji ${Planner.numbersLabel(numbers)}", Sf.colors.school, AppIcons.dzienWolny, Modifier.padding(bottom = 8.dp))
                     }
                     if (dayOcc.isEmpty()) Text("Nic nie zaplanowano.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -223,7 +235,7 @@ private fun WeekStrip(monday: LocalDate, selected: LocalDate, today: LocalDate, 
             val dayOcc = occ.filter { it.overlapsDay(d) }
             val dots: List<Color> = buildList {
                 if (dayOcc.any { it.key in conflictKeys }) add(sf.error.main)
-                dayOcc.flatMap { it.children }.distinctBy { it.id }.forEach { add(Color(it.colorArgb)) }
+                dayOcc.flatMap { it.attendees }.distinctBy { it.id }.forEach { add(Color(it.colorArgb)) }
                 if (dayOcc.any { it.event.category == Category.IMPORTANT }) add(sf.important.main)
             }.take(3)
             Column(
@@ -276,7 +288,7 @@ fun AgendaCard(o: Occurrence, day: LocalDate, conflict: Boolean, onClick: () -> 
                 Text(o.event.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     color = if (important) tone.onContainer else MaterialTheme.colorScheme.onSurface)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
-                    if (o.children.isNotEmpty()) { KidDots(o.children, 20.dp); Box(Modifier.width(6.dp)) }
+                    if (o.attendees.isNotEmpty()) { KidDots(o.attendees, 20.dp); Box(Modifier.width(6.dp)) }
                     val noDriver = o.needsDropOff && o.dropOff == null
                     if (noDriver) {
                         Text("Brak kierowcy", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = sf.error.onContainer)

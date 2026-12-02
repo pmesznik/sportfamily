@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Widgets
-import androidx.compose.material3.FilterChip
+import pl.sportfamily.app.ui.components.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -64,7 +64,7 @@ fun RemindersSection(persons: List<Person>) {
     val allowed = remember(tick) { Notifier.canNotify(context) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
 
-    SectionHeader("Przypomnienia")
+    Text("Przypomnienia", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
     SfCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!allowed) {
@@ -114,7 +114,7 @@ fun RemindersSection(persons: List<Person>) {
         }
     }
 
-    SectionHeader("Widżet")
+    Text("Widżet", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
     SfCard(Modifier.fillMaxWidth()) {
         Text(
             "Na ekranie głównym: najbliższe zajęcia, godzina wyjazdu, kto wiezie i plan dnia. Gdy dziś już nic, pokazuje jutro.",
@@ -136,7 +136,7 @@ fun RemindersSection(persons: List<Person>) {
                 shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp),
             ) { SfIcon(AppIcons.widzet, null); Text("  Dodaj widżet na ekran główny") }
         } else {
-            Text("Przytrzymaj palec na ekranie głównym, wybierz Widżety i znajdź SportFamily.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+            Text("Przytrzymaj palec na ekranie głównym, wybierz Widżety i znajdź Sharetime.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }

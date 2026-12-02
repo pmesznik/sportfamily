@@ -46,6 +46,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import pl.sportfamily.app.data.Person
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import pl.sportfamily.app.data.asMember
 import pl.sportfamily.app.domain.PlannerData
 import pl.sportfamily.app.ui.components.IconBadge
 import pl.sportfamily.app.ui.components.SectionHeader
@@ -77,6 +84,9 @@ fun MoreScreen(
     ) { uri -> if (uri != null) onExport(uri) }
     var editing by remember { mutableStateOf<Person?>(null) }
     var confirmDemo by remember { mutableStateOf(false) }
+    // Hasło rodzica dla operacji na wszystkich danych (Excel, kopia, eksport, import, zerowanie).
+    val gate = rememberPasswordGate()
+    PasswordGateDialog(gate)
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
@@ -85,7 +95,7 @@ fun MoreScreen(
     ) {
         Text("Więcej", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 8.dp))
 
-        SectionHeader("Wygląd")
+        MoreDrawer("Wygląd", "Motyw jasny, ciemny lub systemowy") {
         val context = androidx.compose.ui.platform.LocalContext.current
         val mode by ThemeSettings.mode.collectAsState()
         SfCard(Modifier.fillMaxWidth()) {
@@ -117,58 +127,41 @@ fun MoreScreen(
             }
         }
 
-        RemindersSection(data.persons)
-
-        BackupSection()
-
-        ActivityIconsSection()
-
-        SectionHeader("Kto wozi dzieci", "Dodaj") { editing = Person(name = "") }
-        SfCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
-            if (data.persons.isEmpty()) Text("Brak osób", Modifier.padding(8.dp))
-            data.persons.forEach { p ->
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-                    IconBadge(AppIcons.osoba, Sf.colors.brand)
-                    TextButton(onClick = { editing = p }, modifier = Modifier.weight(1f)) {
-                        Column(Modifier.fillMaxWidth()) {
-                            Text(p.name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                            if (p.phone.isNotBlank()) Text(p.phone, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    if (p.phone.isNotBlank()) {
-                        val ctx = androidx.compose.ui.platform.LocalContext.current
-                        IconButton(onClick = { pl.sportfamily.app.ui.dial(ctx, p.phone) }) {
-                            SfIcon(AppIcons.telefon, "Zadzwoń: ${p.name}", tint = Sf.colors.brand.main)
-                        }
-                    }
-                    IconButton(onClick = { onDeletePerson(p) }) { SfIcon(AppIcons.usun, "Usuń ${p.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-            }
         }
-        Text(
-            "Te osoby wybierasz przy wydarzeniu jako zawożące i odbierające. Aplikacja ostrzeże, gdy ktoś ma dwa kursy naraz albo nikt nie wiezie.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, start = 4.dp),
-        )
 
-        SchoolDaysSection(data, java.time.LocalDate.now(), onAddDayOff, onDeleteDayOff)
+        MoreDrawer("Przypomnienia i widżet", "Powiadomienia o wyjazdach, widżet na ekranie głównym") { RemindersSection(data.persons) }
 
-        SectionHeader("Plan z Excela")
-        SfCard(Modifier.fillMaxWidth()) {
+        PersonsDrawer("Rodzina", "Domownicy: mama, tata i inni. Mają kolor, własne zajęcia i wożą dzieci",
+            data.persons.filter { it.isFamily }, family = true, onAdd = { editing = Person(name = "", colorArgb = pl.sportfamily.app.ui.theme.ChildPalette[data.persons.count { it.isFamily } % pl.sportfamily.app.ui.theme.ChildPalette.size]) },
+            onEdit = { editing = it }, onDelete = onDeletePerson,
+            hint = "Domownika wybierasz przy wydarzeniu w polu Kogo dotyczy (np. tata ma tenis) albo jako zawożącego i odbierającego dzieci. Aplikacja ostrzeże, gdy ktoś ma dwa wydarzenia lub dwa kursy naraz.")
+
+        PersonsDrawer("Osoby spoza rodziny", "Rodzic kolegi, trener, sąsiad: z kimś, z kim dziecko tylko jeździ",
+            data.persons.filter { !it.isFamily }, family = false, onAdd = { editing = Person(name = "", isFamily = false) },
+            onEdit = { editing = it }, onDelete = onDeletePerson,
+            hint = "Te osoby wybierasz tylko jako zawożące i odbierające. Nie mają koloru ani własnych zajęć.")
+
+        MoreDrawer("Szkoła: dni wolne", "Ferie, dni bez lekcji") { SchoolDaysSection(data, java.time.LocalDate.now(), onAddDayOff, onDeleteDayOff) }
+
+        MoreDrawer("Ikony zajęć", "Jak aplikacja dobiera ikony i jakie są dostępne") { ActivityIconsSection() }
+
+        MoreDrawer("Plan z Excela", "Wczytaj plan lekcji z arkusza lub zapisz plan do arkusza") {
+        SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             Text(
-                "Import: plan lekcji lub zajęć w układzie dni tygodnia w kolumnach. Godzina może być w pierwszej kolumnie albo w komórce, np. \"Tenis 14:30 - 16:00\". Przed zapisaniem zobaczysz podgląd.",
+                "Wczytaj plan: plan lekcji lub zajęć w układzie dni tygodnia w kolumnach. Godzina może być w pierwszej kolumnie albo w komórce, np. \"Tenis 14:30 - 16:00\". Przed zapisaniem zobaczysz podgląd.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
-                "Eksport: plan tygodnia każdego dziecka (ten sam układ, do ponownego importu) i lista najbliższych 7 dni.",
+                "Zapisz plan: plan tygodnia każdego dziecka (ten sam układ, do ponownego wczytania) i lista najbliższych 7 dni.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { pickFile.launch(arrayOf(XLSX_MIME, "application/vnd.ms-excel", "application/octet-stream")) }) {
-                    SfIcon(AppIcons.importuj, null); Text("  Importuj")
+                OutlinedButton(onClick = { gate.run("Import planu z Excela.") { pickFile.launch(arrayOf(XLSX_MIME, "application/vnd.ms-excel", "application/octet-stream")) } }) {
+                    SfIcon(AppIcons.importuj, null); Text("  Wczytaj plan z Excela")
                 }
-                OutlinedButton(onClick = { createFile.launch("SportFamily_plan_${java.time.LocalDate.now()}.xlsx") }) {
-                    SfIcon(AppIcons.eksportuj, null); Text("  Eksportuj")
+                OutlinedButton(onClick = { gate.run("Eksport planu do Excela.") { createFile.launch("Sharetime_plan_${java.time.LocalDate.now()}.xlsx") } }) {
+                    SfIcon(AppIcons.eksportuj, null); Text("  Zapisz plan do Excela")
                 }
             }
             if (message != null) {
@@ -177,20 +170,15 @@ fun MoreScreen(
             }
         }
 
-        SectionHeader("Dane")
-        SfCard(Modifier.fillMaxWidth()) {
-            Text(
-                "Dane są zapisane na tym telefonie. Kopię w chmurze (np. na Dysku Google) ustawisz wyżej, w sekcji Kopia zapasowa. Sama aplikacja łączy się z internetem tylko po to, żeby sprawdzić, czy jest nowa wersja.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            OutlinedButton(onClick = { confirmDemo = true }, modifier = Modifier.padding(top = 12.dp)) {
-                SfIcon(AppIcons.przyklad, null); Text("  Wczytaj przykładowy tydzień")
-            }
         }
 
-        SectionHeader("Aktualizacje")
+        MoreDrawer("Kopia zapasowa", "Automatyczna kopia w chmurze, przywracanie") { BackupSection(gate) }
+
+        MoreDrawer("Dane i bezpieczeństwo", "PIN, zapis danych do pliku, zerowanie aplikacji") { SecuritySection(gate, onSeedDemo) }
+
+        MoreDrawer("Aktualizacje", "Wersja ${pl.sportfamily.app.BuildConfig.VERSION_NAME}, sprawdzanie nowych wersji") {
         val (status, check) = pl.sportfamily.app.update.rememberUpdateCheck()
-        SfCard(Modifier.fillMaxWidth()) {
+        SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             pl.sportfamily.app.ui.components.BrandLockup(Modifier.padding(bottom = 14.dp), logoHeight = 42.dp, centered = false)
             Text("Wersja ${pl.sportfamily.app.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
             Text(
@@ -200,75 +188,24 @@ fun MoreScreen(
             OutlinedButton(onClick = check, modifier = Modifier.padding(top = 10.dp)) { Text("Sprawdź teraz") }
         }
 
-        SectionHeader("Wkrótce")
-        SfCard(Modifier.fillMaxWidth()) {
+        }
+
+        MoreDrawer("Wkrótce", "Co dodamy w kolejnych wersjach") {
+        SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             listOf(
                 "Tryb W drodze z mapą",
                 "Plan nauki do sprawdzianów",
                 "Statystyki i wydatki",
             ).forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 3.dp)) }
         }
-        Text("SportFamily Kalendarz ${pl.sportfamily.app.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 24.dp, bottom = 80.dp))
+        }
+        Text("Sharetime ${pl.sportfamily.app.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 24.dp, bottom = 80.dp))
     }
 
     if (importDraft != null) {
         ImportPreviewDialog(importDraft, data.children, java.time.LocalDate.now(), onConfirmImport, onDismissImport)
     }
-    editing?.let { p ->
-        var name by remember(p) { mutableStateOf(p.name) }
-        var phone by remember(p) { mutableStateOf(p.phone) }
-        val ctx = androidx.compose.ui.platform.LocalContext.current
-        // Wybór jednego numeru z kontaktów. Android udostępnia tylko wybrany wpis, bez dostępu do całej książki.
-        val pickPhone = androidx.activity.compose.rememberLauncherForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-        ) { res ->
-            val uri = res.data?.data ?: return@rememberLauncherForActivityResult
-            runCatching {
-                ctx.contentResolver.query(
-                    uri,
-                    arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER),
-                    null, null, null,
-                )?.use { c ->
-                    if (c.moveToFirst()) {
-                        val n = c.getString(0).orEmpty()
-                        val num = c.getString(1).orEmpty()
-                        if (name.isBlank() || p.id == 0L) name = n
-                        phone = num
-                    }
-                }
-            }
-        }
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            title = { Text(if (p.id == 0L) "Nowa osoba" else "Edytuj osobę") },
-            text = {
-                Column {
-                    OutlinedButton(
-                        onClick = {
-                            runCatching {
-                                pickPhone.launch(
-                                    android.content.Intent(android.content.Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { SfIcon(AppIcons.kontakty, null); Text("  Wybierz z kontaktów") }
-                    OutlinedTextField(name, { name = it }, label = { Text("Imię lub rola, np. Babcia") }, singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
-                    OutlinedTextField(phone, { phone = it }, label = { Text("Telefon (opcjonalnie)") }, singleLine = true,
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                    Text(
-                        "Aplikacja nie ma dostępu do całej książki telefonicznej. Dostaje tylko kontakt, który wybierzesz.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-            },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSavePerson(p.copy(name = name.trim(), phone = phone.trim())); editing = null }) { Text("Zapisz") } },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Anuluj") } },
-        )
-    }
+    editing?.let { p -> PersonDialog(p, { onSavePerson(it); editing = null }, { editing = null }) }
     if (confirmDemo) {
         AlertDialog(
             onDismissRequest = { confirmDemo = false },
@@ -281,3 +218,36 @@ fun MoreScreen(
 }
 
 private const val XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+/** Szuflada z listą osób (rodzina albo spoza rodziny) i przyciskiem dodawania. */
+@Composable
+private fun PersonsDrawer(
+    title: String, summary: String, people: List<Person>, family: Boolean,
+    onAdd: () -> Unit, onEdit: (Person) -> Unit, onDelete: (Person) -> Unit, hint: String,
+) {
+    MoreDrawer(title, summary) {
+        TextButton(onClick = onAdd, modifier = Modifier.align(Alignment.End)) { Text(if (family) "Dodaj domownika" else "Dodaj osobę") }
+        SfCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+            if (people.isEmpty()) Text(if (family) "Brak domowników" else "Brak osób", Modifier.padding(8.dp))
+            people.forEach { p ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                    if (family) pl.sportfamily.app.ui.components.KidDot(p.asMember(), 36.dp) else IconBadge(AppIcons.osoba, Sf.colors.brand)
+                    TextButton(onClick = { onEdit(p) }, modifier = Modifier.weight(1f)) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(p.name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                            if (p.phone.isNotBlank()) Text(p.phone, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (p.phone.isNotBlank()) {
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        IconButton(onClick = { pl.sportfamily.app.ui.dial(ctx, p.phone) }) {
+                            SfIcon(AppIcons.telefon, "Zadzwoń: ${p.name}", tint = Sf.colors.brand.main)
+                        }
+                    }
+                    IconButton(onClick = { onDelete(p) }) { SfIcon(AppIcons.usun, "Usuń ${p.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
+        }
+        Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+    }
+}

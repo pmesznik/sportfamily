@@ -1,5 +1,8 @@
 package pl.sportfamily.app.ui.components
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -82,7 +85,7 @@ fun SfCard(
     val border = if (shadow) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val body: @Composable () -> Unit = { Column(Modifier.padding(padding), content = content) }
     if (onClick != null) {
-        Surface(onClick = onClick, modifier = modifier, shape = shape, color = color,
+        Surface(onClick = onClick, modifier = modifier.pressScale(0.97f), shape = shape, color = color,
             shadowElevation = if (shadow) 1.dp else 0.dp, border = border, content = body)
     } else {
         Surface(modifier = modifier, shape = shape, color = color,
@@ -165,11 +168,15 @@ fun SectionHeader(title: String, action: String? = null, onAction: (() -> Unit)?
 @Composable
 fun SquareCheck(checked: Boolean, onToggle: () -> Unit, label: String) {
     val sf = Sf.colors
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Box(
         Modifier
             .size(48.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Checkbox, onClickLabel = label, onClick = onToggle),
+            .clickable(role = Role.Checkbox, onClickLabel = label, onClick = {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                onToggle()
+            }),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -213,9 +220,16 @@ fun EmptyState(icon: ImageVector, title: String, text: String, modifier: Modifie
             .padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Ikona delikatnie "oddycha", żeby pusty ekran nie był martwy.
+        val breathe by androidx.compose.animation.core.rememberInfiniteTransition(label = "oddech").animateFloat(
+            1f, 1.08f,
+            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "oddech",
+        )
         Box(
             Modifier
                 .size(72.dp)
+                .graphicsLayer { scaleX = breathe; scaleY = breathe }
                 .clip(CircleShape)
                 .background(Sf.colors.brand.container),
             contentAlignment = Alignment.Center,
@@ -246,6 +260,11 @@ fun categoryLabel(c: Category): String = when (c) {
     Category.EXTRA -> "Zajęcia"
     Category.FAMILY -> "Rodzina"
     Category.IMPORTANT -> "Ważne"
+    Category.DOCTOR -> "Lekarz"
+    Category.BIRTHDAY -> "Urodziny"
+    Category.GUESTS -> "Goście"
+    Category.OUTING -> "Wyjście"
+    Category.TRIP -> "Wyjazd rodzinny"
 }
 
 fun schoolKindLabel(k: SchoolKind): String = when (k) {
@@ -255,6 +274,7 @@ fun schoolKindLabel(k: SchoolKind): String = when (k) {
     SchoolKind.HOMEWORK -> "Praca domowa"
     SchoolKind.PROJECT -> "Projekt"
     SchoolKind.SCHOOL_EVENT -> "Wydarzenie szkolne"
+    SchoolKind.OUTING -> "Wyjście ze szkoły"
 }
 
 /** Ikona kategorii (linia z paczki; kropkę dorysowuje [SfIcon]). */
@@ -264,6 +284,11 @@ fun categoryIcon(c: Category): ImageVector = AppIcons.icon(when (c) {
     Category.EXTRA -> "kat-zajecia"
     Category.FAMILY -> "kat-rodzina"
     Category.IMPORTANT -> "kat-wazne"
+    Category.DOCTOR -> "lekarz"
+    Category.BIRTHDAY -> "urodziny"
+    Category.GUESTS -> "kat-rodzina"
+    Category.OUTING -> "wyjazd"
+    Category.TRIP -> "wyjazd"
 }).line
 
 private val GenericWords = setOf("nauka", "nauki", "zajęcia", "kurs", "lekcja", "lekcje", "warsztaty", "sekcja", "kółko", "koło", "grupa", "gry", "trening", "treningi")
@@ -295,11 +320,16 @@ fun matchActivityIcon(title: String): ActivityIcon? {
         ?: all.firstOrNull { matches(t, specific, it.keywords.filter { k -> k in WeakKeys }) }
 }
 
+/** Ikona po kluczu (zajęcia, potem ikony aplikacji) albo null. */
+fun iconByKey(key: String): ActivityIcon? = ActivityIcons.firstOrNull { it.key == key } ?: AppIconPack.values.firstOrNull { it.key == key }
+
 /** Ikona bloku lekcji: książka z paczki zajęć. */
 val LessonsIcon: ActivityIcon get() = ActivityIcons.first { it.name == "Czytanie" }
 
 /** Ikona wydarzenia: termin szkolny po rodzaju, inne po nazwie, na końcu ikona kategorii. */
 fun eventSfIcon(e: EventEntity): ActivityIcon {
+    // Ikona wybrana ręcznie z listy wygrywa z nazwą.
+    e.iconKey?.let { k -> iconByKey(k) }?.let { return it }
     // Lekcje: otwarta książka (jabłko z paczki nie kojarzyło się ze szkołą).
     if (e.category == Category.SCHOOL && (e.schoolKind == null || e.schoolKind == SchoolKind.LESSONS)) return LessonsIcon
     if (e.category == Category.SCHOOL) return AppIcons.icon(when (e.schoolKind) {
@@ -328,16 +358,24 @@ fun EventIcon(e: EventEntity, tint: Color, modifier: Modifier = Modifier) {
 fun BrandLockup(modifier: Modifier = Modifier, logoHeight: Dp = 52.dp, centered: Boolean = true) {
     val align = if (centered) Alignment.CenterHorizontally else Alignment.Start
     Column(modifier, horizontalAlignment = align) {
-        androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(Sf.logoHorizontal),
-            contentDescription = androidx.compose.ui.res.stringResource(pl.sportfamily.app.R.string.app_name),
-            modifier = Modifier.height(logoHeight),
-        )
+        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(Sf.logoSymbol),
+                contentDescription = null,
+                modifier = Modifier.height(logoHeight),
+            )
+            Text(
+                androidx.compose.ui.res.stringResource(pl.sportfamily.app.R.string.app_name),
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, fontSize = (logoHeight.value * 0.62f).sp),
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
         Text(
             androidx.compose.ui.res.stringResource(pl.sportfamily.app.R.string.app_tagline).uppercase(),
             style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.5.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, start = if (centered) 0.dp else (logoHeight.value * 0.36f).dp),
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
 }
@@ -396,12 +434,15 @@ fun LessonList(
                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = textColor,
                     modifier = Modifier.width(80.dp),
                 )
-                Text(
-                    l.subject, color = textColor, modifier = Modifier.weight(1f).padding(end = 4.dp), maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    style = if (current) MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium,
-                )
-                badges(l).forEach { ToneChip(it, sf.important, modifier = Modifier.padding(start = 4.dp)) }
+                // Plakietki idą pod przedmiotem: obok niego długa (np. "Zosia poza szkołą") ściskała nazwę do jednej litery.
+                Column(Modifier.weight(1f).padding(end = 4.dp)) {
+                    Text(
+                        l.subject, color = textColor, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        style = if (current) MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium,
+                    )
+                    badges(l).forEach { ToneChip(it, sf.important, modifier = Modifier.padding(top = 2.dp)) }
+                }
                 if (current) ToneChip("TERAZ", sf.school)
             }
         }

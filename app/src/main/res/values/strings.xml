@@ -1,6 +1,6 @@
 <resources>
     <!-- Nazwa pod ikoną na telefonie. Samsung pokazuje ją w dwóch liniach, Pixel może ją skrócić. -->
-    <string name="app_name">SportFamily Kalendarz</string>
+    <string name="app_name">Sharetime</string>
     <!-- Podpis pod logo w aplikacji. -->
     <string name="app_tagline">Kalendarz rodzinny</string>
     <string name="widget_description">Najbliższe zajęcia, godzina wyjazdu i plan dnia</string>

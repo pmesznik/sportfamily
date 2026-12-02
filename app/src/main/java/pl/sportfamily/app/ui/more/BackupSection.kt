@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import pl.sportfamily.app.ui.components.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -39,7 +39,7 @@ import java.time.format.DateTimeFormatter
 /** Kopia zapasowa w chmurze: miejsce, częstotliwość, kopia teraz i przywracanie. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BackupSection() {
+fun BackupSection(gate: PasswordGate) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { Backup.load(context) }
@@ -65,8 +65,7 @@ fun BackupSection() {
     }
     val pickRestore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
 
-    SectionHeader("Kopia zapasowa")
-    SfCard(Modifier.fillMaxWidth()) {
+    SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Text(
             "Aplikacja sama zapisuje kopię wszystkich danych do pliku ${Backup.FILE_NAME} w wybranym miejscu. " +
                 "Wybierz folder na Dysku Google, a kopia będzie w chmurze. Na nowym telefonie użyj Przywróć z kopii.",
@@ -77,7 +76,7 @@ fun BackupSection() {
             style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp),
         )
         OutlinedButton(
-            onClick = { pickTarget.launch(Backup.FILE_NAME) },
+            onClick = { gate.run("Wybór miejsca kopii zapasowej.") { pickTarget.launch(Backup.FILE_NAME) } },
             shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(top = 6.dp).heightIn(min = 48.dp),
         ) { Text(if (s.target == null) "Wybierz miejsce (np. Dysk Google)" else "Zmień miejsce") }
 
@@ -111,7 +110,7 @@ fun BackupSection() {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             OutlinedButton(onClick = { runBackup() }, enabled = s.target != null && !working, shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.heightIn(min = 48.dp)) { Text(if (working) "Zapisuję…" else "Zrób kopię teraz") }
-            OutlinedButton(onClick = { pickRestore.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+            OutlinedButton(onClick = { gate.run("Przywrócenie danych z kopii. Obecne dane zostaną zastąpione.") { pickRestore.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) } },
                 shape = RoundedCornerShape(12.dp), modifier = Modifier.heightIn(min = 48.dp)) { Text("Przywróć z kopii") }
         }
         message?.let {
@@ -129,8 +128,10 @@ fun BackupSection() {
                 TextButton(onClick = {
                     restoreUri = null
                     scope.launch {
-                        val err = context.contentResolver.openInputStream(uri)?.use { Backup.restore(context, it) } ?: "Nie można otworzyć pliku."
-                        message = err
+                        message = when (val r = pl.sportfamily.app.backup.DataTools.import(context, uri, pl.sportfamily.app.security.AppLock.currentPassword())) {
+                            pl.sportfamily.app.backup.ImportResult.NeedsPassword -> "Ten plik jest zaszyfrowany innym PIN-em. Użyj Wczytaj wszystkie dane z pliku w szufladzie Dane i bezpieczeństwo."
+                            is pl.sportfamily.app.backup.ImportResult.Error -> r.message
+                        }
                     }
                 }) { Text("Przywróć", color = Sf.colors.error.main) }
             },

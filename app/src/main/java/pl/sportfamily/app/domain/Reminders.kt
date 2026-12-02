@@ -97,6 +97,15 @@ object ReminderPlanner {
                     listOfNotNull(o.event.notes.ifBlank { null }, if (o.allDay) null else "lekcja o ${o.start.format(HM)}").joinToString(" · "))
             }
 
+            // Wyjście ze szkoły (kino, wycieczka): wieczorem dzień wcześniej, z miejscem i godzinami.
+            if (prefs.schoolTasks && o.isOuting) {
+                val at = o.date.minusDays(1).atTime(prefs.packingHour, 0)
+                val whenText = if (o.allDay) "cały dzień" else "${o.start.format(HM)}-${o.end.format(HM)}"
+                out += Reminder(key(o, ReminderKind.SCHOOL_TASK), ReminderKind.SCHOOL_TASK, at, o.start,
+                    o, (if (o.event.category == Category.TRIP) "Jutro wyjazd: $title$kids" else "Jutro wyjście: $title$kids"),
+                    listOfNotNull(whenText, o.event.placeName.ifBlank { null }, o.alsoTake.ifBlank { null }?.let { "Zabierz też: $it" }).joinToString(" · "))
+            }
+
             // Pakowanie wieczorem dzień wcześniej, gdy lista rzeczy nie jest jeszcze odhaczona.
             if (prefs.packing && o.checklist.isNotEmpty() && o.checklistDone < o.checklist.size) {
                 val at = o.date.minusDays(1).atTime(prefs.packingHour, 0)
@@ -114,17 +123,23 @@ object ReminderPlanner {
         all.filter { !it.at.isAfter(now) && now.isBefore(it.deadline) && it.key !in shown }
 
     /** Najbliższa chwila, w której trzeba się obudzić: kolejne przypomnienie albo zmiana na widżecie. */
-    fun nextWake(all: List<Reminder>, occ: List<Occurrence>, now: LocalDateTime): LocalDateTime {
+    /**
+     * Kiedy obudzić aplikację następnym razem. Z [minuteTick] (gdy na ekranie jest widżet) co minutę, dopóki trwa zajęcie
+     * albo któreś zaczyna się w ciągu 3 godzin, żeby odliczanie w widżecie było aktualne.
+     */
+    fun nextWake(all: List<Reminder>, occ: List<Occurrence>, now: LocalDateTime, minuteTick: Boolean = false): LocalDateTime {
         val reminder = all.map { it.at }.filter { it.isAfter(now) }.minOrNull()
         // Widżet: odświeżenie przy starcie i końcu zajęć oraz o północy.
         val boundary = occ.filter { !it.allDay }.flatMap { listOf(it.start, it.end) }.filter { it.isAfter(now) }.minOrNull()
         val midnight = now.toLocalDate().plusDays(1).atStartOfDay().plusMinutes(1)
-        return listOfNotNull(reminder, boundary, midnight).min()
+        val tick = if (minuteTick && occ.any { !it.allDay && it.end.isAfter(now) && it.start.isBefore(now.plusHours(3)) })
+            now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES).plusMinutes(1) else null
+        return listOfNotNull(reminder, boundary, midnight, tick).min()
     }
 
     fun key(o: Occurrence, kind: ReminderKind) = "${kind.name}_${o.key}_${o.start.toLocalTime()}"
 
-    private fun isLessons(o: Occurrence) =
+    fun isLessons(o: Occurrence) =
         o.event.category == Category.SCHOOL && (o.event.schoolKind == null || o.event.schoolKind == SchoolKind.LESSONS)
 
     private fun departureText(o: Occurrence): String = listOfNotNull(

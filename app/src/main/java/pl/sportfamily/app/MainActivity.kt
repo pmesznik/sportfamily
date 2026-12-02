@@ -14,6 +14,9 @@ import pl.sportfamily.app.ui.theme.ThemeSettings
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -55,6 +58,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import pl.sportfamily.app.ui.components.pressScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -78,7 +83,8 @@ import pl.sportfamily.app.ui.today.TodayScreen
 import pl.sportfamily.app.update.UpdateBanner
 import java.time.LocalDate
 
-class MainActivity : ComponentActivity() {
+// FragmentActivity: potrzebna do systemowego okna odcisku palca.
+class MainActivity : androidx.fragment.app.FragmentActivity() {
     companion object {
         /** Termin do otwarcia z powiadomienia lub widżetu: (id wydarzenia, dzień). */
         val openRequest = kotlinx.coroutines.flow.MutableStateFlow<Pair<Long, Long>?>(null)
@@ -136,7 +142,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val Tabs get() = listOf(
     Tab("today", "Dzisiaj", AppIcons.tabDzisiaj, AppIcons.tabDzisiajOn),
     Tab("calendar", "Kalendarz", AppIcons.tabKalendarz, AppIcons.tabKalendarzOn),
-    Tab("children", "Dzieci", AppIcons.tabDzieci, AppIcons.tabDzieciOn),
+    Tab("children", "Rodzina", AppIcons.tabDzieci, AppIcons.tabDzieciOn),
     Tab("tasks", "Zadania", AppIcons.tabZadania, AppIcons.tabZadaniaOn),
     Tab("more", "Więcej", AppIcons.tabWiecej, AppIcons.tabWiecej),
 )
@@ -190,7 +196,14 @@ private fun App(vm: MainViewModel = viewModel()) {
                     NavigationBarItem(
                         selected = sel,
                         onClick = { go(t.route) },
-                        icon = { SfIcon(if (sel) t.iconOn else t.icon, null, cut = MaterialTheme.colorScheme.primaryContainer) },
+                        icon = {
+                            val bounce by androidx.compose.animation.core.animateFloatAsState(
+                                if (sel) 1.18f else 1f,
+                                androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioHighBouncy, stiffness = androidx.compose.animation.core.Spring.StiffnessMedium),
+                                label = "ikonaZakladki",
+                            )
+                            SfIcon(if (sel) t.iconOn else t.icon, null, Modifier.graphicsLayer { scaleX = bounce; scaleY = bounce }, cut = MaterialTheme.colorScheme.primaryContainer)
+                        },
                         label = { Text(t.label) },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
@@ -208,15 +221,11 @@ private fun App(vm: MainViewModel = viewModel()) {
                 "today", "calendar" -> ExtendedFloatingActionButton(
                     onClick = { nav.navigate("edit?id=-1&day=${(if (route == "calendar") calendarDay else today).toEpochDay()}") },
                     icon = { SfIcon(AppIcons.dodaj, null) }, text = { Text("Dodaj") },
-                    containerColor = Sf.colors.accent, contentColor = Sf.colors.onAccent,
-                )
-                "children" -> if (d.children.isNotEmpty()) ExtendedFloatingActionButton(
-                    onClick = { childRequest = true }, icon = { SfIcon(AppIcons.dodaj, null) }, text = { Text("Dziecko") },
-                    containerColor = Sf.colors.accent, contentColor = Sf.colors.onAccent,
+                    modifier = Modifier.pressScale(0.92f), containerColor = Sf.colors.accent, contentColor = Sf.colors.onAccent,
                 )
                 "tasks" -> ExtendedFloatingActionButton(
                     onClick = { taskRequest = true }, icon = { SfIcon(AppIcons.dodaj, null) }, text = { Text("Zadanie") },
-                    containerColor = Sf.colors.accent, contentColor = Sf.colors.onAccent,
+                    modifier = Modifier.pressScale(0.92f), containerColor = Sf.colors.accent, contentColor = Sf.colors.onAccent,
                 )
             }
         },
@@ -242,6 +251,14 @@ private fun App(vm: MainViewModel = viewModel()) {
                     data = d, today = today, contentPadding = pad,
                     selected = calendarDay, onSelect = { calendarDay = it },
                     onOpen = { o -> nav.navigate("event/${o.event.id}/${o.date.toEpochDay()}") },
+                    onSearch = { nav.navigate("search") { launchSingleTop = true } },
+                )
+            }
+            composable("search") {
+                pl.sportfamily.app.ui.search.SearchScreen(
+                    data = d, today = today, contentPadding = pad,
+                    onBack = { nav.popBackStack() },
+                    onOpen = { o -> nav.navigate("event/${o.event.id}/${o.date.toEpochDay()}") },
                 )
             }
             composable("children") {
@@ -249,6 +266,7 @@ private fun App(vm: MainViewModel = viewModel()) {
                     data = d, now = now, contentPadding = pad,
                     editRequest = if (childRequest) Child(name = "", colorArgb = ChildPalette[d.children.size % ChildPalette.size]) else null,
                     onEditRequestHandled = { childRequest = false },
+                    onSavePerson = vm::savePerson,
                     onSave = vm::saveChild, onDelete = vm::deleteChild,
                 )
             }
@@ -276,8 +294,16 @@ private fun App(vm: MainViewModel = viewModel()) {
             composable(
                 "event/{id}/{day}",
                 arguments = listOf(navArgument("id") { type = NavType.LongType }, navArgument("day") { type = NavType.LongType }),
-                enterTransition = { slideInHorizontally { it / 4 } + fadeIn() },
-                popExitTransition = { slideOutHorizontally { it / 4 } + fadeOut() },
+                enterTransition = {
+                    scaleIn(androidx.compose.animation.core.spring(0.8f, androidx.compose.animation.core.Spring.StiffnessMediumLow), initialScale = 0.82f,
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.3f)) +
+                        slideInVertically(androidx.compose.animation.core.spring(0.8f, androidx.compose.animation.core.Spring.StiffnessMediumLow)) { it / 6 } +
+                        fadeIn(androidx.compose.animation.core.tween(220))
+                },
+                popExitTransition = {
+                    scaleOut(androidx.compose.animation.core.tween(220), targetScale = 0.88f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.3f)) +
+                        fadeOut(androidx.compose.animation.core.tween(200))
+                },
             ) { entry ->
                 val id = entry.arguments!!.getLong("id")
                 val day = LocalDate.ofEpochDay(entry.arguments!!.getLong("day"))
@@ -288,7 +314,8 @@ private fun App(vm: MainViewModel = viewModel()) {
                     onToggleCheck = { item, dd -> vm.toggleCheck(item, dd) },
                     onCancelOccurrence = { vm.cancelOccurrence(id, day); nav.popBackStack() },
                     onDelete = { vm.deleteEvent(id); nav.popBackStack() },
-                    onSetOverride = { d, p, s, e, a, n -> vm.setOverride(id, day, d, p, s, e, a, n) },
+                    onSplit = { vm.splitEvent(id); nav.popBackStack() },
+                    onSetOverride = { d, p, s, e, a, n, sk -> vm.setOverride(id, day, d, p, s, e, a, n, sk) },
                     onAddSchoolTask = { e, kids -> vm.saveEvent(e, kids, emptyList()) },
                     onOpenOccurrence = { o -> nav.navigate("event/${o.event.id}/${o.date.toEpochDay()}") },
                 )
@@ -305,7 +332,7 @@ private fun App(vm: MainViewModel = viewModel()) {
                 EditEventScreen(
                     data = d, eventId = id, initialDay = day,
                     load = vm::loadEvent,
-                    onSave = { e, kids, list, rules -> vm.saveEvent(e, kids, list, rules); nav.popBackStack() },
+                    onSave = { e, kids, list, rules, people -> vm.saveEvent(e, kids, list, rules, people); nav.popBackStack() },
                     onClose = { nav.popBackStack() },
                 )
             }

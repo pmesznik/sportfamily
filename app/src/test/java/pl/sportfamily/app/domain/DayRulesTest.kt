@@ -69,9 +69,10 @@ class DayRulesTest {
         assertEquals(mama, fri.dropOff)
     }
 
-    @Test fun nobodyAsDriverRaisesConflict() {
+    @Test fun notApplicableDriverRaisesNoConflict() {
         val r = EventDayRule(5, 1, dropOffPersonId = NOBODY)
         val occ = Planner.occurrences(data(listOf(r)), mon, mon)
-        assertTrue(Planner.conflicts(occ).any { it.kind == ConflictKind.NO_DRIVER })
+        assertTrue(occ.all { it.dropOffNA })
+        assertTrue(Planner.conflicts(occ).none { it.kind == ConflictKind.NO_DRIVER })
     }
 }

@@ -156,7 +156,7 @@ object Backup {
                     if (e.name == DB) { tmp.outputStream().use { zip.copyTo(it) }; found = true }
                 }
             }
-            if (!found) return@withContext "To nie jest plik kopii SportFamily."
+            if (!found) return@withContext "To nie jest plik kopii Sharetime (ani SportFamily)."
             val current = app.database.openHelper.readableDatabase.version
             val check = SQLiteDatabase.openDatabase(tmp.path, null, SQLiteDatabase.OPEN_READONLY)
             val ok = check.use { d ->

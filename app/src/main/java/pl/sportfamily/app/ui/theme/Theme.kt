@@ -29,6 +29,11 @@ data class SfColors(
     val important: Tone,
     val extra: Tone,
     val family: Tone,
+    val doctor: Tone,
+    val birthday: Tone,
+    val guests: Tone,
+    val outing: Tone,
+    val trip: Tone,
     val error: Tone,
     val neutral: Tone,
     /** Kolor marki (granat w jasnym, pomarańcz w ciemnym): puste stany, aktualizacje, osoby. */
@@ -45,6 +50,11 @@ data class SfColors(
         Category.IMPORTANT -> important
         Category.EXTRA -> extra
         Category.FAMILY -> family
+        Category.DOCTOR -> doctor
+        Category.BIRTHDAY -> birthday
+        Category.GUESTS -> guests
+        Category.OUTING -> outing
+        Category.TRIP -> trip
     }
 }
 
@@ -54,6 +64,11 @@ private val LightSf = SfColors(
     important = Tone(Color(0xFFE99A3C), Color(0xFFFCEEDC), Color(0xFF9A5B12)),
     extra = Tone(Color(0xFF8A70C7), Color(0xFFEEE9F8), Color(0xFF634BA0)),
     family = Tone(Color(0xFFD16B8A), Color(0xFFFBE8EE), Color(0xFF9C3F5C)),
+    doctor = Tone(Color(0xFF1F8F9C), Color(0xFFDDF1F3), Color(0xFF146974)),
+    birthday = Tone(Color(0xFFB8901C), Color(0xFFF8F0D2), Color(0xFF7A6210)),
+    guests = Tone(Color(0xFF6E8B3D), Color(0xFFE9F0DA), Color(0xFF4A6025)),
+    outing = Tone(Color(0xFF5B7C99), Color(0xFFE4ECF3), Color(0xFF3D5870)),
+    trip = Tone(Color(0xFFD9692B), Color(0xFFFBE9DD), Color(0xFF9A4313)),
     error = Tone(Color(0xFFC9433B), Color(0xFFFBE6E4), Color(0xFF9E2E27)),
     neutral = Tone(Color(0xFF5B6075), Color(0xFFEFEDE8), Color(0xFF141B3D)),
     brand = Tone(Color(0xFF141B3D), Color(0xFFE6E8F2), Color(0xFF141B3D)),
@@ -68,6 +83,11 @@ private val DarkSf = SfColors(
     important = Tone(Color(0xFFF2B66E), Color(0xFF4A3C2B), Color(0xFFF6CC95)),
     extra = Tone(Color(0xFFB6A2E8), Color(0xFF3B3657), Color(0xFFCFC2F1)),
     family = Tone(Color(0xFFEE9DB6), Color(0xFF4A3040), Color(0xFFF5C0D0)),
+    doctor = Tone(Color(0xFF6FD0DB), Color(0xFF21444A), Color(0xFFA5E4EB)),
+    birthday = Tone(Color(0xFFE8CB62), Color(0xFF4A4122), Color(0xFFF1DE9C)),
+    guests = Tone(Color(0xFFA9C97A), Color(0xFF35432A), Color(0xFFC8DEA5)),
+    outing = Tone(Color(0xFF9DB9D3), Color(0xFF2F3E4D), Color(0xFFC0D2E3)),
+    trip = Tone(Color(0xFFF0A070), Color(0xFF4A3426), Color(0xFFF6C4A3)),
     error = Tone(Color(0xFFF08A82), Color(0xFF4C3036), Color(0xFFF6AFA9)),
     neutral = Tone(Color(0xFFAEB3C9), Color(0xFF232B4E), Color(0xFFF3F1EC)),
     brand = Tone(Color(0xFFFF7A35), Color(0xFF4A2C1E), Color(0xFFFFC2A0)),

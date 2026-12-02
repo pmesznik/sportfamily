@@ -44,7 +44,11 @@ object ReminderScheduler {
         ReminderSettings.markShown(app, due.map { it.key }, now.toLocalDate().toEpochDay())
 
         val occ = Planner.occurrences(data, now.toLocalDate(), now.toLocalDate().plusDays(1))
-        schedule(app, ReminderPlanner.nextWake(all, occ, now.plusSeconds(30)))
+        // Widżet na ekranie pokazuje odliczanie, więc odświeżamy go co minutę, gdy coś trwa albo zaraz się zacznie.
+        val hasWidget = runCatching {
+            androidx.glance.appwidget.GlanceAppWidgetManager(app).getGlanceIds(TodayWidget::class.java).isNotEmpty()
+        }.getOrDefault(false)
+        schedule(app, ReminderPlanner.nextWake(all, occ, now.plusSeconds(30), minuteTick = hasWidget))
         runCatching { TodayWidget.refresh(app) }
     }
 

@@ -51,6 +51,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelOccurrence(eventId: Long, day: LocalDate) = viewModelScope.launch { repo.cancelOccurrence(eventId, day) }
     fun deleteEvent(eventId: Long) = viewModelScope.launch { repo.deleteEvent(eventId) }
 
+    /** Rozdziela zajęcie wielodniowe na osobne dni. */
+    fun splitEvent(eventId: Long) = viewModelScope.launch { repo.splitEvent(eventId) }
+
     fun saveChild(child: Child) = viewModelScope.launch { repo.saveChild(child) }
     fun deleteChild(child: Child) = viewModelScope.launch { repo.deleteChild(child) }
     fun savePerson(person: Person) = viewModelScope.launch { repo.savePerson(person) }
@@ -112,16 +115,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun loadEvent(id: Long): EventDraftSource? {
         val e = repo.getEvent(id) ?: return null
-        return EventDraftSource(e, repo.getEventChildIds(id), repo.getChecklist(id), repo.getDayRules(id))
+        return EventDraftSource(e, repo.getEventChildIds(id), repo.getChecklist(id), repo.getDayRules(id), repo.getEventPersonIds(id))
     }
 
-    fun saveEvent(event: EventEntity, childIds: List<Long>, checklist: List<ChecklistItem>, rules: List<pl.sportfamily.app.data.EventDayRule> = emptyList()) =
-        viewModelScope.launch { repo.saveEvent(event, childIds, checklist, rules) }
+    fun saveEvent(event: EventEntity, childIds: List<Long>, checklist: List<ChecklistItem>, rules: List<pl.sportfamily.app.data.EventDayRule> = emptyList(), personIds: List<Long> = emptyList()) =
+        viewModelScope.launch { repo.saveEvent(event, childIds, checklist, rules, personIds) }
 
     /** Zmiana osób tylko dla jednego terminu. Obie wartości null = usuń zmianę. */
-    fun setOverride(eventId: Long, day: LocalDate, dropOff: Long?, pickUp: Long?, start: Int? = null, end: Int? = null, alsoTake: String? = null, noTransport: Boolean? = null) = viewModelScope.launch {
-        if (dropOff == null && pickUp == null && start == null && end == null && alsoTake == null && noTransport == null) repo.clearOverride(eventId, day)
-        else repo.setOverride(pl.sportfamily.app.data.OccurrenceOverride(eventId, day.toEpochDay(), start, end, dropOff, pickUp, alsoTake, noTransport))
+    fun setOverride(eventId: Long, day: LocalDate, dropOff: Long?, pickUp: Long?, start: Int? = null, end: Int? = null, alsoTake: String? = null, noTransport: Boolean? = null, skipPeople: Boolean = false) = viewModelScope.launch {
+        if (dropOff == null && pickUp == null && start == null && end == null && alsoTake == null && noTransport == null && !skipPeople) repo.clearOverride(eventId, day)
+        else repo.setOverride(pl.sportfamily.app.data.OccurrenceOverride(eventId, day.toEpochDay(), start, end, dropOff, pickUp, alsoTake, noTransport, skipPeople))
     }
 }
 
@@ -130,6 +133,7 @@ data class EventDraftSource(
     val childIds: List<Long>,
     val checklist: List<ChecklistItem>,
     val dayRules: List<pl.sportfamily.app.data.EventDayRule> = emptyList(),
+    val personIds: List<Long> = emptyList(),
 )
 
 data class ImportDraft(val plan: ParsedPlan, val sheetName: String)

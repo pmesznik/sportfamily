@@ -11,6 +11,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Column
+import pl.sportfamily.app.data.NOBODY
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,7 +42,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
+import pl.sportfamily.app.ui.components.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,6 +75,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import pl.sportfamily.app.data.Category
+import pl.sportfamily.app.ui.more.MoreDrawer
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import pl.sportfamily.app.data.asMember
 import pl.sportfamily.app.data.ChecklistItem
 import pl.sportfamily.app.data.EventEntity
 import pl.sportfamily.app.data.SchoolKind
@@ -110,16 +115,18 @@ fun EditEventScreen(
     eventId: Long?,
     initialDay: LocalDate,
     load: suspend (Long) -> EventDraftSource?,
-    onSave: (EventEntity, List<Long>, List<ChecklistItem>, List<pl.sportfamily.app.data.EventDayRule>) -> Unit,
+    onSave: (EventEntity, List<Long>, List<ChecklistItem>, List<pl.sportfamily.app.data.EventDayRule>, List<Long>) -> Unit,
     onClose: () -> Unit,
 ) {
     val sf = Sf.colors
     var loaded by rememberSaveable { mutableStateOf(eventId == null) }
 
     var title by rememberSaveable { mutableStateOf("") }
+    var iconKey by rememberSaveable { mutableStateOf<String?>(null) }
     var category by rememberSaveable { mutableStateOf(Category.SPORT) }
     var schoolKind by rememberSaveable { mutableStateOf(SchoolKind.TEST) }
     var childIds by rememberSaveable { mutableStateOf(if (data.children.size == 1) setOf(data.children.first().id) else setOf<Long>()) }
+    var personIds by rememberSaveable { mutableStateOf(setOf<Long>()) }
     var date by rememberSaveable { mutableStateOf(initialDay) }
     var multiDay by rememberSaveable { mutableStateOf(false) }
     var endDate by rememberSaveable { mutableStateOf(initialDay) }
@@ -166,6 +173,7 @@ fun EditEventScreen(
     val checklist = remember { mutableStateListOf<ChecklistItem>() }
     var newItem by rememberSaveable { mutableStateOf("") }
 
+    var showActivities by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf<String?>(null) } // "date", "end", "until", "start", "endTime"
     var showErrors by remember { mutableStateOf(false) }
 
@@ -174,13 +182,13 @@ fun EditEventScreen(
             load(eventId)?.let { src ->
                 val e = src.event
                 title = e.title; category = e.category; schoolKind = e.schoolKind ?: SchoolKind.TEST
-                childIds = src.childIds.toSet()
+                childIds = src.childIds.toSet(); personIds = src.personIds.toSet()
                 date = LocalDate.ofEpochDay(e.startDay); endDate = LocalDate.ofEpochDay(e.endDay); multiDay = e.endDay > e.startDay
                 allDay = e.allDay; start = e.startMinute; end = e.endMinute
                 repeatDays = e.repeatDays; everyWeeks = e.repeatEveryWeeks; repeatUntil = e.repeatUntilDay?.let { LocalDate.ofEpochDay(it) }
                 place = e.placeName; address = e.address
                 travel = if (e.travelMinutes > 0) e.travelMinutes.toString() else ""; buffer = e.bufferMinutes.toString()
-                dropOff = e.dropOffPersonId; pickUp = e.pickUpPersonId; notes = e.notes; alsoTake = e.alsoTake; noTransport = e.noTransport; coachName = e.coachName; coachPhone = e.coachPhone; importTag = e.importTag
+                dropOff = e.dropOffPersonId; pickUp = e.pickUpPersonId; notes = e.notes; alsoTake = e.alsoTake; noTransport = e.noTransport; coachName = e.coachName; coachPhone = e.coachPhone; importTag = e.importTag; iconKey = e.iconKey
                 checklist.clear(); checklist.addAll(src.checklist)
                 dayRules.clear(); src.dayRules.forEach { dayRules[it.weekday] = it }
             }
@@ -188,6 +196,7 @@ fun EditEventScreen(
         }
     }
 
+    val adultsOnly = childIds.isEmpty() && personIds.isNotEmpty()
     val timeError = !allDay && !multiDay && end <= start
     val titleError = title.isBlank()
 
@@ -208,21 +217,38 @@ fun EditEventScreen(
             repeatUntilDay = if (repeatDays != 0) repeatUntil?.toEpochDay() else null,
             placeName = place.trim(),
             address = address.trim(),
-            travelMinutes = travel.toIntOrNull()?.coerceIn(0, 600) ?: 0,
+            travelMinutes = if (adultsOnly) 0 else travel.toIntOrNull()?.coerceIn(0, 600) ?: 0,
             bufferMinutes = buffer.toIntOrNull()?.coerceIn(0, 120) ?: 0,
-            dropOffPersonId = dropOff,
-            pickUpPersonId = pickUp,
+            dropOffPersonId = if (adultsOnly) null else dropOff,
+            pickUpPersonId = if (adultsOnly) null else pickUp,
             notes = notes.trim(),
             alsoTake = alsoTake.trim(),
             noTransport = noTransport,
             coachName = if (category == Category.SPORT) coachName.trim() else "",
             coachPhone = if (category == Category.SPORT) coachPhone.trim() else "",
             importTag = importTag,
+            iconKey = iconKey,
         )
         val rules = if (repeatDays == 0) emptyList()
             else dayRules.values.filter { repeatDays and (1 shl (it.weekday - 1)) != 0 }
-        onSave(ev, childIds.toList(), checklist.toList(), rules)
+        onSave(ev, childIds.toList(), checklist.toList(), rules, personIds.toList())
     }
+
+    if (showActivities) ActivityPickerDialog(
+        category = category,
+        autoAvailable = iconKey != null,
+        onAuto = { iconKey = null; showActivities = false },
+        onDismiss = { showActivities = false },
+        onPick = { ic, g ->
+            // Ikona jest zapamiętana osobno: nazwa zajęć może być dowolna. Pustą nazwę wypełniamy nazwą ikony.
+            iconKey = ic.key
+            val wasBlank = title.isBlank()
+            if (wasBlank) title = ic.name
+            // Rodzaj dopasowuje się do wyboru, ale lekcji i terminów szkolnych nie ruszamy.
+            if (wasBlank && category != Category.SCHOOL) category = g.category
+            showActivities = false
+        },
+    )
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -251,8 +277,14 @@ fun EditEventScreen(
                 supportingText = if (showErrors && titleError) ({ Text("Podaj nazwę wydarzenia") }) else null,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                leadingIcon = (iconKey?.let { pl.sportfamily.app.ui.components.iconByKey(it) } ?: pl.sportfamily.app.ui.components.matchActivityIcon(title))?.let { ic -> { SfIcon(ic.line, null, Modifier.size(24.dp)) } },
                 modifier = Modifier.fillMaxWidth(),
             )
+            androidx.compose.material3.OutlinedButton(
+                onClick = { showActivities = true },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
+                shape = RoundedCornerShape(12.dp),
+            ) { Text(if (iconKey != null) "Zmień ikonę zajęć" else "Wybierz ikonę zajęć z listy") }
 
             Label("Rodzaj")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -261,11 +293,14 @@ fun EditEventScreen(
                         selected = category == c,
                         onClick = {
                             category = c
-                            if (c == Category.SCHOOL && travel.isBlank()) { /* szkoła zwykle bez dojazdu */ }
+                            if (c == Category.TRIP) {
+                                allDay = true; repeatDays = 0
+                                if (!multiDay || endDate <= date) { multiDay = true; endDate = date.plusDays(2) }
+                            }
                         },
                         label = { Text(categoryLabel(c)) },
                         leadingIcon = { SfIcon(categoryIcon(c), null, tint = sf.of(c).main, modifier = Modifier.size(18.dp)) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = sf.of(c).container, selectedLabelColor = sf.of(c).onContainer),
+                        tone = sf.of(c),
                         modifier = Modifier.heightIn(min = 40.dp),
                     )
                 }
@@ -278,8 +313,8 @@ fun EditEventScreen(
                 }
             }
 
-            if (data.children.isNotEmpty()) {
-                Label("Kogo dotyczy")
+            if (data.children.isNotEmpty() || data.family.isNotEmpty()) {
+                Label(if (category == Category.TRIP) "Kto jedzie" else "Kogo dotyczy")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     data.children.forEach { c ->
                         val on = c.id in childIds
@@ -291,7 +326,23 @@ fun EditEventScreen(
                             modifier = Modifier.heightIn(min = 40.dp),
                         )
                     }
+                    data.family.forEach { p ->
+                        val on = p.id in personIds
+                        FilterChip(
+                            selected = on,
+                            onClick = { personIds = if (on) personIds - p.id else personIds + p.id },
+                            label = { Text(p.name) },
+                            leadingIcon = { KidDot(p.asMember(), 20.dp) },
+                            modifier = Modifier.heightIn(min = 40.dp),
+                        )
+                    }
                 }
+                if (data.family.isNotEmpty()) Text(
+                    if (adultsOnly) "Samo wydarzenie dorosłych: bez dojazdu i osób wożących, pilnujemy tylko kolizji."
+                    else "Dorosły zaznaczony obok dziecka też jest sprawdzany pod kątem kolizji. Dla pojedynczego terminu możesz to wyłączyć w jego szczegółach.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
 
             SectionHeader("Kiedy")
@@ -299,8 +350,38 @@ fun EditEventScreen(
                 PickRow(AppIcons.data, if (repeatDays != 0) "Od" else "Dzień", date.longLabel()) { picker = "date" }
                 SwitchRow("Cały dzień", allDay) { allDay = it }
                 if (repeatDays == 0) {
-                    SwitchRow("Kilka dni (turniej, obóz)", multiDay) { multiDay = it; if (it && endDate <= date) endDate = date.plusDays(1) }
-                    if (multiDay) PickRow(AppIcons.data, "Do", endDate.longLabel()) { picker = "end" }
+                    if (category == Category.TRIP) {
+                        val n = (endDate.toEpochDay() - date.toEpochDay() + 1).toInt().coerceAtLeast(1)
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Na ile dni", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            OutlinedButton(onClick = { if (n > 1) { endDate = date.plusDays((n - 2).toLong()); multiDay = n - 1 > 1 } }, modifier = Modifier.size(44.dp), contentPadding = PaddingValues(0.dp)) { Text("−") }
+                            Text("$n", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp))
+                            OutlinedButton(onClick = { endDate = date.plusDays(n.toLong()); multiDay = true }, modifier = Modifier.size(44.dp), contentPadding = PaddingValues(0.dp)) { Text("+") }
+                        }
+                        PickRow(AppIcons.data, "Powrót", endDate.longLabel()) { picker = "end" }
+                    } else {
+                        SwitchRow("Kilka dni (turniej, obóz)", multiDay) { multiDay = it; if (it && endDate <= date) endDate = date.plusDays(1) }
+                        if (multiDay) PickRow(AppIcons.data, "Do", endDate.longLabel()) { picker = "end" }
+                    }
+                }
+                if (category == Category.SCHOOL && schoolKind == SchoolKind.OUTING && !allDay && !multiDay) {
+                    val dayLessons = remember(date, childIds, data) {
+                        pl.sportfamily.app.domain.Planner.occurrences(data, date, date)
+                            .filter { it.event.category == Category.SCHOOL && (it.event.schoolKind == null || it.event.schoolKind == SchoolKind.LESSONS) &&
+                                (childIds.isEmpty() || it.children.any { c -> c.id in childIds }) }
+                            .firstNotNullOfOrNull { pl.sportfamily.app.domain.Lessons.parse(it.event.notes).ifEmpty { null } }.orEmpty()
+                    }
+                    if (dayLessons.isNotEmpty()) {
+                        Text("Wyjście od lekcji", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            dayLessons.forEach { l -> FilterChip(selected = start == l.startMinute, onClick = { start = l.startMinute; if (end <= start) end = l.endMinute }, label = { Text("${l.number}. ${l.subject.take(10)}") }, modifier = Modifier.heightIn(min = 40.dp)) }
+                        }
+                        Text("Do końca lekcji", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            dayLessons.forEach { l -> FilterChip(selected = end == l.endMinute, onClick = { end = l.endMinute; if (start >= end) start = l.startMinute }, label = { Text("${l.number}. ${l.subject.take(10)}") }, modifier = Modifier.heightIn(min = 40.dp)) }
+                        }
+                        Text("Lekcje w tym czasie znikną z planu dziecka. Godziny możesz też wpisać niżej ręcznie.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                    }
                 }
                 if (!allDay) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
@@ -316,7 +397,8 @@ fun EditEventScreen(
             }
 
             if (!multiDay) {
-                SectionHeader("Powtarzanie")
+                MoreDrawer("Powtarzanie", if (repeatDays == 0) "Jednorazowo" else "Co ${everyWeeks} tyg., ${Integer.bitCount(repeatDays)} dni w tygodniu", openWhen = repeatDays != 0) {
+                Spacer(Modifier.height(8.dp))
                 Text(
                     if (repeatDays == 0) "Zaznacz dni, w które są zajęcia, np. poniedziałek, wtorek i piątek. Bez zaznaczenia wydarzenie jest jednorazowe."
                     else "Zajęcia powtarzają się w zaznaczone dni.",
@@ -367,9 +449,11 @@ fun EditEventScreen(
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
+                }
             }
 
-            SectionHeader("Miejsce i dojazd")
+            MoreDrawer("Miejsce i dojazd", listOf(place.trim(), travel.takeIf { it.isNotBlank() }?.let { "dojazd $it min" }).filterNotNull().filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "Nie podano" }, openWhen = place.isNotBlank() || travel.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
             val knownPlaces = remember(data.events) {
                 data.events.filter { it.placeName.isNotBlank() }.distinctBy { it.placeName }.take(6)
             }
@@ -386,6 +470,7 @@ fun EditEventScreen(
             }
             OutlinedTextField(place, { place = it }, label = { Text("Miejsce") }, placeholder = { Text("np. Korty Orlik") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(address, { address = it }, label = { Text("Adres (do nawigacji)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            if (!adultsOnly) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 OutlinedTextField(travel, { travel = it.filter(Char::isDigit).take(3) }, label = { Text("Dojazd, min") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
@@ -404,12 +489,23 @@ fun EditEventScreen(
                 SectionHeader(if (repeatDays != 0) "Kto wiezie (domyślnie)" else "Kto wiezie")
                 NotApplicableRow(noTransport, "Zajęcia w domu, online albo dziecko idzie samo") { noTransport = it }
                 if (!noTransport) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PersonDropdown("Zawozi", dropOff, data, Modifier.weight(1f)) { dropOff = it }
-                    PersonDropdown("Odbiera", pickUp, data, Modifier.weight(1f)) { pickUp = it }
+                    Column(Modifier.weight(1f)) {
+                        PersonDropdown("Zawozi", dropOff, data, Modifier.fillMaxWidth()) { dropOff = it }
+                        NotApplicableChip(dropOff == NOBODY, "Nie dotyczy: nie trzeba zawozić") { dropOff = if (it) NOBODY else null }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        PersonDropdown("Odbiera", pickUp, data, Modifier.fillMaxWidth()) { pickUp = it }
+                        NotApplicableChip(pickUp == NOBODY, "Nie dotyczy: nie trzeba odbierać") { pickUp = if (it) NOBODY else null }
+                    }
                 }
             }
 
-            SectionHeader("Lista rzeczy")
+            }
+
+            }
+
+            MoreDrawer("Lista rzeczy", if (checklist.isEmpty()) "Pusta" else "${checklist.size} rzeczy do spakowania", openWhen = checklist.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChecklistTemplates.forEach { (name, items) ->
                     SuggestionChip(onClick = {
@@ -436,6 +532,10 @@ fun EditEventScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            }
+
+            MoreDrawer("Trener, zabierz też, notatki", listOf(if (coachName.isNotBlank()) "trener" else "", if (alsoTake.isNotBlank()) "zabierz też" else "", if (notes.isNotBlank()) "notatki" else "").filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "Puste" }, openWhen = coachName.isNotBlank() || alsoTake.isNotBlank() || notes.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
             if (category == Category.SPORT) {
                 SectionHeader("Trener")
                 OutlinedTextField(coachName, { coachName = it }, label = { Text("Imię i nazwisko trenera") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -451,6 +551,8 @@ fun EditEventScreen(
             OutlinedTextField(alsoTake, { alsoTake = it }, placeholder = { Text("np. Kuba z klasy, odebrać ze szkoły") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             SectionHeader("Notatki")
             OutlinedTextField(notes, { notes = it }, placeholder = { Text("np. zakres materiału, opłaty, kontakt do trenera") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+
+            }
 
             Button(onClick = ::save, modifier = Modifier.fillMaxWidth().padding(top = 24.dp).heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp)) {
                 Text("Zapisz")
@@ -552,7 +654,7 @@ private fun PersonDropdown(label: String, selected: Long?, data: PlannerData, mo
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }, modifier = modifier) {
         OutlinedTextField(
-            value = data.persons.firstOrNull { it.id == selected }?.name ?: "nikt",
+            value = if (selected == NOBODY) "Nie dotyczy" else data.persons.firstOrNull { it.id == selected }?.name ?: "nie wybrano",
             onValueChange = {},
             readOnly = true,
             label = { Text(label) },
@@ -560,8 +662,9 @@ private fun PersonDropdown(label: String, selected: Long?, data: PlannerData, mo
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("nikt") }, onClick = { onSelect(null); open = false })
-            data.persons.forEach { p -> DropdownMenuItem(text = { Text(p.name) }, onClick = { onSelect(p.id); open = false }) }
+            DropdownMenuItem(text = { Text("Nie wybrano") }, onClick = { onSelect(null); open = false })
+            DropdownMenuItem(text = { Text("Nie dotyczy") }, onClick = { onSelect(NOBODY); open = false })
+            data.persons.sortedByDescending { it.isFamily }.forEach { p -> DropdownMenuItem(text = { Text(if (p.isFamily) p.name else p.name + " (spoza rodziny)") }, onClick = { onSelect(p.id); open = false }) }
         }
     }
 }

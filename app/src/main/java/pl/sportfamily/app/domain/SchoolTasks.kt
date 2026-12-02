@@ -17,6 +17,7 @@ object SchoolTasks {
         SchoolKind.PROJECT -> "Projekt"
         SchoolKind.SCHOOL_EVENT -> "Wydarzenie szkolne"
         SchoolKind.LESSONS -> "Lekcje"
+        SchoolKind.OUTING -> "Wyjście ze szkoły"
     }
 
     fun isTask(e: EventEntity) = e.category == Category.SCHOOL && e.schoolKind in kinds
