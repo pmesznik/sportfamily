@@ -35,7 +35,7 @@ fun FilterChip(
     // Tekst na pełnym tle: biały na ciemnym, granatowy na jasnym kolorze (np. pomarańczowym).
     val onFill = if (fill.luminance() > 0.4f) Color(0xFF141B3D) else Color.White
     androidx.compose.material3.FilterChip(
-        selected = selected, onClick = onClick, modifier = modifier, enabled = enabled,
+        selected = selected, onClick = onClick, modifier = modifier.pressScale(0.93f), enabled = enabled,
         label = {
             androidx.compose.material3.ProvideTextStyle(
                 MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal),

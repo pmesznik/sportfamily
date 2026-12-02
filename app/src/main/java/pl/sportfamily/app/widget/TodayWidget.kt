@@ -46,6 +46,8 @@ import pl.sportfamily.app.MainActivity
 import pl.sportfamily.app.R
 import pl.sportfamily.app.SportFamilyApp
 import pl.sportfamily.app.domain.Occurrence
+import pl.sportfamily.app.domain.WidgetLine
+import pl.sportfamily.app.domain.WidgetPlan
 import pl.sportfamily.app.domain.ReminderPlanner
 import pl.sportfamily.app.notify.Notifier
 import pl.sportfamily.app.ui.hm
@@ -93,6 +95,17 @@ class TodayWidget : GlanceAppWidget() {
 
 class TodayWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = TodayWidget()
+
+    // Po dodaniu widżetu (i przy każdym jego odświeżeniu przez system) uruchamiamy planowanie, które tyka co minutę.
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        pl.sportfamily.app.notify.ReminderScheduler.requestRefresh(context)
+    }
+
+    override fun onUpdate(context: Context, appWidgetManager: android.appwidget.AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        pl.sportfamily.app.notify.ReminderScheduler.requestRefresh(context)
+    }
 }
 
 // Kolory marki: granat i pomarańcz, osobno dla jasnego i ciemnego motywu.
@@ -136,9 +149,11 @@ private fun open(context: Context, o: Occurrence?): Intent =
 @Composable
 private fun Content(context: Context, now: LocalDateTime, day: LocalDate, items: List<Occurrence>) {
     val today = now.toLocalDate()
-    val next = items.firstOrNull { !it.allDay && it.end.isAfter(now) }
+    // Na górze: odliczanie do końca trwającego i do startu następnego wydarzenia (w czasie lekcji: lekcja teraz i następna).
+    val plan = WidgetPlan.plan(items, now)
+    val next = plan.lines.firstOrNull()?.occ ?: items.firstOrNull { !it.allDay && it.end.isAfter(now) }
     // Niski widżet (2 rzędy): układ poziomy. Wyższy: karta i lista pod spodem.
-    if (androidx.glance.LocalSize.current.height < 240.dp) { Compact(context, now, day, items, next); return }
+    if (androidx.glance.LocalSize.current.height < 240.dp) { Compact(context, now, day, items, next, plan); return }
     Column(
         GlanceModifier.fillMaxSize().background(Bg).cornerRadius(20.dp).padding(12.dp)
     ) {
@@ -156,8 +171,9 @@ private fun Content(context: Context, now: LocalDateTime, day: LocalDate, items:
             Text("Dziś i jutro nic nie zaplanowano.", style = TextStyle(color = Muted, fontSize = 13.sp))
             return@Column
         }
-        if (next != null) NextCard(context, next, now)
-        val rest = items.filter { it !== next }
+        if (plan.lines.isNotEmpty()) CountdownCard(context, plan.lines, now)
+        else if (next != null) NextCard(context, next, now)
+        val rest = items.filter { o -> o !== next && plan.covered.none { it === o } }
         if (rest.isNotEmpty()) {
             Spacer(GlanceModifier.height(6.dp))
             LazyColumn(GlanceModifier.fillMaxWidth()) {
@@ -180,7 +196,7 @@ private fun WIcon(o: Occurrence, size: androidx.compose.ui.unit.Dp, tint: Glance
 }
 
 @Composable
-private fun Compact(context: Context, now: LocalDateTime, day: LocalDate, items: List<Occurrence>, next: Occurrence?) {
+private fun Compact(context: Context, now: LocalDateTime, day: LocalDate, items: List<Occurrence>, next: Occurrence?, plan: pl.sportfamily.app.domain.WidgetPlanResult) {
     val today = now.toLocalDate()
     Row(GlanceModifier.fillMaxSize().background(Bg).cornerRadius(20.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
         // Lewa strona: dzień i najbliższe zajęcia z wyjazdem.
@@ -195,6 +211,7 @@ private fun Compact(context: Context, now: LocalDateTime, day: LocalDate, items:
                 Text("Nic nie zaplanowano", style = TextStyle(color = Fg, fontSize = 15.sp, fontWeight = FontWeight.Bold))
                 return@Column
             }
+            if (plan.lines.isNotEmpty()) { LinesBlock(plan.lines, now, compact = true); return@Column }
             val o = next ?: items.first()
             val running = !o.allDay && !o.start.isAfter(now)
             Text(
@@ -217,13 +234,13 @@ private fun Compact(context: Context, now: LocalDateTime, day: LocalDate, items:
             if (sub.isNotBlank()) Text(sub, style = TextStyle(color = if (sub.endsWith("!")) Warn else Muted, fontSize = 12.sp), maxLines = 1)
         }
         // Prawa strona: kolejne punkty dnia.
-        val rest = items.filter { it !== next }.take(4)
+        val rest = items.filter { o -> o !== next && plan.covered.none { it === o } }.take(4)
         if (rest.isNotEmpty()) {
             Spacer(GlanceModifier.width(10.dp))
             Column(GlanceModifier.defaultWeight().fillMaxHeight().background(Card).cornerRadius(12.dp).padding(horizontal = 8.dp, vertical = 6.dp)) {
                 rest.forEach { o ->
                     Row(GlanceModifier.fillMaxWidth().padding(vertical = 1.dp).clickable(actionStartActivity(open(context, o))), verticalAlignment = Alignment.CenterVertically) {
-                        Box(GlanceModifier.width(3.dp).height(14.dp).cornerRadius(2.dp).background(o.children.firstOrNull()?.let { GlanceColor(Color(it.colorArgb)) } ?: Accent)) {}
+                        Box(GlanceModifier.width(3.dp).height(14.dp).cornerRadius(2.dp).background(o.attendees.firstOrNull()?.let { GlanceColor(Color(it.colorArgb)) } ?: Accent)) {}
                         Spacer(GlanceModifier.width(5.dp))
                         WIcon(o, 14.dp)
                         Spacer(GlanceModifier.width(5.dp))
@@ -232,6 +249,54 @@ private fun Compact(context: Context, now: LocalDateTime, day: LocalDate, items:
                 }
             }
         }
+    }
+}
+
+/** Karta z odliczaniem: pierwsza pozycja duża, druga (następne wydarzenie albo następna lekcja) w jednej linii pod nią. */
+@Composable
+private fun CountdownCard(context: Context, lines: List<WidgetLine>, now: LocalDateTime) {
+    val first = lines.first().occ
+    Column(
+        GlanceModifier.fillMaxWidth().background(Card).cornerRadius(14.dp).padding(10.dp)
+            .clickable(actionStartActivity(open(context, first)))
+    ) {
+        LinesBlock(lines, now, compact = false)
+        if (first != null && !lines.first().isLesson && first.alsoTake.isNotBlank()) {
+            Text("Zabierz też: ${first.alsoTake}", style = TextStyle(color = Muted, fontSize = 12.sp), maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun LinesBlock(lines: List<WidgetLine>, now: LocalDateTime, compact: Boolean) {
+    val l = lines.first()
+    Text("${l.label} · ${l.countdown}", style = TextStyle(color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        l.occ?.let { WIcon(it, 20.dp); Spacer(GlanceModifier.width(6.dp)) }
+        Text(l.title, style = TextStyle(color = Fg, fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+    }
+    val sub = if (l.isLesson) null else l.occ?.let { subText(it, now, compact) }
+    if (!sub.isNullOrBlank()) {
+        val warn = sub.endsWith("!")
+        Text(sub, style = TextStyle(color = if (warn) Warn else Muted, fontSize = if (compact) 12.sp else 13.sp, fontWeight = if (warn) FontWeight.Bold else FontWeight.Normal), maxLines = if (compact) 1 else 2)
+    }
+    lines.getOrNull(1)?.let { n ->
+        Spacer(GlanceModifier.height(4.dp))
+        Text("${n.label}: ${n.title} · ${n.countdown}", style = TextStyle(color = Muted, fontSize = if (compact) 12.sp else 13.sp), maxLines = if (compact) 1 else 2)
+    }
+}
+
+/** Dopisek pod tytułem: kto wiezie albo odbiera, gdzie dziecko zostaje albo miejsce. */
+private fun subText(o: Occurrence, now: LocalDateTime, compact: Boolean): String {
+    val running = !o.start.isAfter(now)
+    val dep = o.departure
+    return when {
+        running && o.stayFor != null -> "Zostaje na: ${o.stayFor}"
+        running && o.needsPickUp -> "Odbiór ${o.end.hm()}: " + (o.pickUp?.name ?: "nikt nie odbiera!")
+        dep != null && dep.isAfter(now) -> "Wyjazd ${dep.hm()}: " + (o.dropOff?.name ?: "nikt nie wiezie!")
+        o.stayFrom != null -> "Na miejscu po: ${o.stayFrom}"
+        compact -> o.event.placeName
+        else -> listOfNotNull(o.attendees.joinToString { it.name }.ifBlank { null }, o.event.placeName.ifBlank { null }).joinToString(" · ")
     }
 }
 
@@ -261,7 +326,7 @@ private fun NextCard(context: Context, o: Occurrence, now: LocalDateTime) {
             running && o.needsPickUp -> "Odbiór ${o.end.hm()}: " + (o.pickUp?.name ?: "nikt nie odbiera!")
             dep != null && dep.isAfter(now) -> "Wyjazd ${dep.hm()}: " + (o.dropOff?.name ?: "nikt nie wiezie!")
             o.stayFrom != null -> "Na miejscu po: ${o.stayFrom}"
-            else -> listOfNotNull(o.children.joinToString { it.name }.ifBlank { null }, o.event.placeName.ifBlank { null }).joinToString(" · ")
+            else -> listOfNotNull(o.attendees.joinToString { it.name }.ifBlank { null }, o.event.placeName.ifBlank { null }).joinToString(" · ")
         }
         if (sub.isNotBlank()) {
             val warn = sub.endsWith("!")
@@ -273,7 +338,7 @@ private fun NextCard(context: Context, o: Occurrence, now: LocalDateTime) {
 
 @Composable
 private fun ItemRow(context: Context, o: Occurrence, now: LocalDateTime) {
-    val kid = o.children.firstOrNull()
+    val kid = o.attendees.firstOrNull()
     Row(
         GlanceModifier.fillMaxWidth().padding(vertical = 4.dp).clickable(actionStartActivity(open(context, o))),
         verticalAlignment = Alignment.CenterVertically,

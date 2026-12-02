@@ -36,7 +36,7 @@ object EventSearch {
         SearchFilter.SPORT -> e.category == Category.SPORT
         SearchFilter.EXTRA -> e.category == Category.EXTRA
         SearchFilter.SCHOOL -> e.category == Category.SCHOOL
-        SearchFilter.FAMILY -> e.category == Category.FAMILY || e.category == Category.IMPORTANT
+        SearchFilter.FAMILY -> e.category in setOf(Category.FAMILY, Category.IMPORTANT, Category.DOCTOR, Category.BIRTHDAY, Category.GUESTS, Category.OUTING)
     }
 
     /**

@@ -20,8 +20,8 @@ class Repository(private val dao: PlannerDao) {
                 customDaysOff = off.map { d -> pl.sportfamily.app.domain.CustomDayOff(LocalDate.ofEpochDay(d.day), d.label) },
             )
         },
-        combine(dao.observeDayRules(), dao.observeOverrides()) { r, o -> r to o },
-    ) { a, b, ro -> a.copy(exceptions = b.exceptions, checklist = b.checklist, checks = b.checks, tasks = b.tasks, customDaysOff = b.customDaysOff, dayRules = ro.first, overrides = ro.second) }
+        combine(dao.observeDayRules(), dao.observeOverrides(), dao.observeEventPersons()) { r, o, ep -> Triple(r, o, ep) },
+    ) { a, b, ro -> a.copy(exceptions = b.exceptions, checklist = b.checklist, checks = b.checks, tasks = b.tasks, customDaysOff = b.customDaysOff, dayRules = ro.first, overrides = ro.second, eventPersons = ro.third) }
 
     suspend fun ensureDefaults() {
         if (dao.personCount() == 0) {
@@ -39,14 +39,32 @@ class Repository(private val dao: PlannerDao) {
     suspend fun getEventChildIds(id: Long) = dao.getEventChildIds(id)
     suspend fun getChecklist(id: Long) = dao.getChecklist(id)
 
-    suspend fun saveEvent(event: EventEntity, childIds: List<Long>, checklist: List<ChecklistItem>, rules: List<EventDayRule> = emptyList()) =
-        dao.saveEventWithRules(event, childIds, checklist, rules)
+    suspend fun getEventPersonIds(id: Long) = dao.getEventPersonIds(id)
+
+    suspend fun saveEvent(event: EventEntity, childIds: List<Long>, checklist: List<ChecklistItem>, rules: List<EventDayRule> = emptyList(), personIds: List<Long> = emptyList()) =
+        dao.saveEventWithRules(event, childIds, checklist, rules, personIds)
 
     suspend fun getDayRules(eventId: Long) = dao.getDayRules(eventId)
     suspend fun setOverride(o: OccurrenceOverride) = dao.upsertOverride(o)
     suspend fun clearOverride(eventId: Long, day: LocalDate) = dao.deleteOverride(eventId, day.toEpochDay())
 
     suspend fun deleteEvent(id: Long) = dao.deleteEvent(id)
+
+    /**
+     * Rozdziela zajęcie wielodniowe na osobne zajęcia, po jednym na dzień (dzieci, osoby, miejsce i lista rzeczy się kopiują).
+     * Najpierw zapisuje nowe, dopiero potem usuwa oryginał, żeby nic nie zginęło przy błędzie. Zwraca liczbę nowych zajęć.
+     */
+    suspend fun splitEvent(id: Long): Int {
+        val e = dao.getEvent(id) ?: return 0
+        if (!pl.sportfamily.app.domain.EventSplit.canSplit(e)) return 0
+        val kids = dao.getEventChildIds(id)
+        val people = dao.getEventPersonIds(id)
+        val list = dao.getChecklist(id)
+        val parts = pl.sportfamily.app.domain.EventSplit.split(e)
+        parts.forEach { saveEvent(it, kids, list.map { c -> c.copy(id = 0, eventId = 0) }, personIds = people) }
+        dao.deleteEvent(id)
+        return parts.size
+    }
     suspend fun cancelOccurrence(eventId: Long, day: LocalDate) = dao.insertException(EventException(eventId, day.toEpochDay()))
     suspend fun toggleCheck(itemId: Long, day: LocalDate) = dao.toggleCheck(itemId, day.toEpochDay())
 

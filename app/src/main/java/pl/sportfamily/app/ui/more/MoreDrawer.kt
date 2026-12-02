@@ -1,8 +1,18 @@
 package pl.sportfamily.app.ui.more
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import pl.sportfamily.app.ui.components.pressScale
+import pl.sportfamily.app.ui.theme.Sf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -41,12 +51,16 @@ fun MoreDrawer(
     summary: String,
     modifier: Modifier = Modifier,
     startOpen: Boolean = false,
+    /** Rozwija szufladę, gdy warunek stanie się prawdą (np. po wczytaniu danych, które ją wypełniają). */
+    openWhen: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var open by rememberSaveable(title) { mutableStateOf(startOpen) }
-    val angle by animateFloatAsState(if (open) 180f else 0f, label = "strzalka")
-    Column(modifier.fillMaxWidth().padding(top = 10.dp).animateContentSize()) {
-        SfCard(Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
+    androidx.compose.runtime.LaunchedEffect(openWhen) { if (openWhen) open = true }
+    val angle by animateFloatAsState(if (open) 180f else 0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "strzalka")
+    val arrowTint by animateColorAsState(if (open) Sf.colors.accent else MaterialTheme.colorScheme.onSurfaceVariant, label = "kolorStrzalki")
+    Column(modifier.fillMaxWidth().padding(top = 10.dp)) {
+        SfCard(Modifier.fillMaxWidth().pressScale(0.98f), padding = PaddingValues(0.dp)) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -60,9 +74,14 @@ fun MoreDrawer(
                     Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                     Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Icon(Icons.Rounded.KeyboardArrowDown, if (open) "Zwiń" else "Rozwiń", Modifier.rotate(angle))
+                Icon(Icons.Rounded.KeyboardArrowDown, if (open) "Zwiń" else "Rozwiń", Modifier.rotate(angle), tint = arrowTint)
             }
         }
-        AnimatedVisibility(open) { Column(Modifier.fillMaxWidth()) { content() } }
+        AnimatedVisibility(
+            open,
+            enter = expandVertically(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(300, delayMillis = 60)) +
+                slideInVertically(tween(300)) { -it / 8 },
+            exit = shrinkVertically(tween(240)) + fadeOut(tween(140)),
+        ) { Column(Modifier.fillMaxWidth()) { content() } }
     }
 }

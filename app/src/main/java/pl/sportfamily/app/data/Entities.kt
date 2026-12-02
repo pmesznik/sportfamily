@@ -6,10 +6,10 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-enum class Category { SPORT, SCHOOL, EXTRA, FAMILY, IMPORTANT }
+enum class Category { SPORT, SCHOOL, EXTRA, FAMILY, IMPORTANT, DOCTOR, BIRTHDAY, GUESTS, OUTING, TRIP }
 
 /** Rodzaj terminu szkolnego, tylko dla kategorii SCHOOL. */
-enum class SchoolKind { LESSONS, TEST, QUIZ, HOMEWORK, PROJECT, SCHOOL_EVENT }
+enum class SchoolKind { LESSONS, TEST, QUIZ, HOMEWORK, PROJECT, SCHOOL_EVENT, OUTING }
 
 @Entity(tableName = "children")
 data class Child(
@@ -26,7 +26,17 @@ data class Person(
     val name: String,
     /** Numer telefonu (opcjonalny, np. wybrany z kontaktów) do szybkiego połączenia. */
     @ColumnInfo(defaultValue = "") val phone: String = "",
+    /** Kolor domownika w kalendarzu i na osi dnia (jak u dzieci). */
+    @ColumnInfo(defaultValue = "-7704377") val colorArgb: Int = -7704377,
+    /** Rodzina (domownik: kolor, własne zajęcia) albo osoba spoza rodziny, z którą dziecko tylko jeździ (rodzic kolegi, trener). */
+    @ColumnInfo(defaultValue = "1") val isFamily: Boolean = true,
 )
+
+/**
+ * Domownik (dorosły) w roli "dziecka" na ekranach: ten sam kolor i inicjał. Ujemne id odróżnia go od dziecka.
+ * Dorośli nie mają dojazdu ani osób wożących, pilnujemy tylko kolizji.
+ */
+fun Person.asMember(): Child = Child(id = -id, name = name, colorArgb = colorArgb, note = "Dorosły", sortOrder = 1000 + id.toInt())
 
 /**
  * Wydarzenie lub seria. Daty jako epochDay, godziny jako minuty od północy (czas lokalny).
@@ -77,6 +87,18 @@ data class EventEntity(
     indices = [Index("childId")],
 )
 data class EventChild(val eventId: Long, val childId: Long)
+
+/** Dorosły (osoba z listy "Kto wozi dzieci": mama, tata, babcia...), który uczestniczy w wydarzeniu, np. wizyta u lekarza taty. */
+@Entity(
+    tableName = "event_persons",
+    primaryKeys = ["eventId", "personId"],
+    foreignKeys = [
+        ForeignKey(EventEntity::class, ["id"], ["eventId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(Person::class, ["id"], ["personId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("personId")],
+)
+data class EventPerson(val eventId: Long, val personId: Long)
 
 /** Pojedynczy termin serii odwołany. */
 @Entity(
@@ -165,4 +187,6 @@ data class OccurrenceOverride(
     val alsoTake: String? = null,
     /** Transport nie dotyczy tylko tego dnia; null = jak w serii. */
     val noTransport: Boolean? = null,
+    /** W tym terminie nie sprawdzamy kolizji dorosłych uczestników (np. mama i tak nie idzie na wizytę taty). */
+    @ColumnInfo(defaultValue = "0") val skipPeopleConflicts: Boolean = false,
 )

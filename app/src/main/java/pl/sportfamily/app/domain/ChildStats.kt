@@ -24,7 +24,7 @@ object ChildStats {
         val from = today.withDayOfMonth(1)
         val to = today.withDayOfMonth(today.lengthOfMonth())
         val mine = occ.filter { o ->
-            isActivity(o) && o.children.any { it.id == childId } && o.date >= from && o.date <= to
+            isActivity(o) && o.attendees.any { it.id == childId } && o.date >= from && o.date <= to
         }
         fun minutes(l: List<Occurrence>) = l.filter { !it.allDay }.sumOf { Duration.between(it.start, it.end).toMinutes() }
         val (done, left) = mine.partition { !it.end.isAfter(now) }

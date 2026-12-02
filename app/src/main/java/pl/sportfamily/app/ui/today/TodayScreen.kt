@@ -1,5 +1,6 @@
 package pl.sportfamily.app.ui.today
 
+import pl.sportfamily.app.ui.components.appear
 import pl.sportfamily.app.ui.components.AppIcons
 import pl.sportfamily.app.ui.components.SfIcon
 
@@ -51,6 +52,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -209,6 +213,7 @@ private fun ConflictBanner(c: Conflict, today: LocalDate, onClick: () -> Unit) {
         ConflictKind.NO_DRIVER -> "$day: nikt nie wiezie ($who)" to "${c.a.event.title} ${c.a.start.hm()}, brak kierowcy"
         ConflictKind.NO_PICKUP -> "$day: nikt nie odbiera ($who)" to "${c.a.event.title} ${c.a.end.hm()}, brak osoby do odbioru"
         ConflictKind.CHILD_OVERLAP -> "$day: $who w dwóch miejscach" to "${c.a.event.title} i ${c.b?.event?.title} nakładają się"
+        ConflictKind.PERSON_OVERLAP -> "$day: ${(c.a.people.map { it.name }.filter { n -> c.b?.people?.any { it.name == n } == true || c.b?.dropOff?.name == n || c.b?.pickUp?.name == n }.ifEmpty { c.a.people.map { it.name } }).joinToString()} zajęty(a) w dwóch miejscach" to "${c.a.event.title} ${c.a.start.hm()} i ${c.b?.event?.title} ${c.b?.start?.hm()}"
         ConflictKind.DRIVER_OVERLAP -> "$day: ${c.a.dropOff?.name ?: c.a.pickUp?.name} ma dwa kursy" to "${c.a.event.title} ${c.a.start.hm()} i ${c.b?.event?.title} ${c.b?.start?.hm()}"
     }
     Row(
@@ -235,9 +240,14 @@ private fun HeroCard(o: Occurrence, now: LocalDateTime, onOpen: () -> Unit, onTo
     val sf = Sf.colors
     val context = LocalContext.current
     val ongoing = !o.start.isAfter(now)
-    SfCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onOpen, padding = PaddingValues(18.dp)) {
+    SfCard(Modifier.fillMaxWidth().appear(0), shape = MaterialTheme.shapes.large, onClick = onOpen, padding = PaddingValues(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(if (ongoing) sf.school.main else sf.important.main))
+            val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "puls").animateFloat(
+                1f, if (ongoing) 0.25f else 1f,
+                androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse),
+                label = "pulsKropki",
+            )
+            Box(Modifier.size(8.dp).graphicsLayer { alpha = pulse }.clip(CircleShape).background(if (ongoing) sf.school.main else sf.important.main))
             Text(
                 if (ongoing) "Trwa teraz" else "Następne, ${untilLabel(now, o.start)}",
                 style = MaterialTheme.typography.labelMedium,
@@ -258,8 +268,14 @@ private fun HeroCard(o: Occurrence, now: LocalDateTime, onOpen: () -> Unit, onTo
             pl.sportfamily.app.ui.components.EventIcon(o.event, sf.of(o.event.category).main, Modifier.size(22.dp))
             Text(o.event.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp))
         }
-        if (o.children.isNotEmpty()) {
-            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { o.children.forEach { KidChip(it) } }
+        if (ongoing && !o.allDay) {
+            val total = java.time.Duration.between(o.start, o.end).seconds.coerceAtLeast(1).toFloat()
+            val elapsed = java.time.Duration.between(o.start, now).seconds.coerceAtLeast(0).toFloat()
+            val frac by androidx.compose.animation.core.animateFloatAsState((elapsed / total).coerceIn(0f, 1f), androidx.compose.animation.core.tween(900), label = "postep")
+            pl.sportfamily.app.ui.components.ProgressBar(frac, sf.school.main, Modifier.fillMaxWidth().padding(top = 10.dp))
+        }
+        if (o.attendees.isNotEmpty()) {
+            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { o.attendees.forEach { KidChip(it) } }
         }
 
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -429,8 +445,8 @@ private fun TimelineRow(row: TimelineItem, now: LocalDateTime, onClick: () -> Un
                 color = if (past) MaterialTheme.colorScheme.surface.copy(alpha = 0.7f) else MaterialTheme.colorScheme.surface,
             ) {
                 // Blok "Szkoła" pokazujemy jako listę lekcji z wyróżnioną bieżącą.
-                val lessons = remember(o.event.notes) {
-                    if (o.event.category == Category.SCHOOL) pl.sportfamily.app.domain.Lessons.parse(o.event.notes) else emptyList()
+                val lessons = remember(o.event.notes, o.skippedLessons) {
+                    if (o.event.category == Category.SCHOOL) o.lessonList else emptyList()
                 }
                 Row(Modifier.height(IntrinsicSize.Min)) {
                     Box(Modifier.width(4.dp).fillMaxHeight().background(tone.main.copy(alpha = alpha)))
@@ -441,7 +457,7 @@ private fun TimelineRow(row: TimelineItem, now: LocalDateTime, onClick: () -> Un
                         Column(Modifier.weight(1f)) {
                             Text(o.event.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
-                                if (o.children.isNotEmpty()) { KidDots(o.children, 20.dp); Box(Modifier.width(6.dp)) }
+                                if (o.attendees.isNotEmpty()) { KidDots(o.attendees, 20.dp); Box(Modifier.width(6.dp)) }
                                 Text(
                                     listOfNotNull(o.event.placeName.takeIf { it.isNotBlank() }, if (o.allDay) null else "do ${o.end.hm()}").joinToString(", "),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -451,6 +467,7 @@ private fun TimelineRow(row: TimelineItem, now: LocalDateTime, onClick: () -> Un
                                 pl.sportfamily.app.ui.components.LessonList(
                                     lessons,
                                     nowMinute = if (o.date == now.toLocalDate()) now.hour * 60 + now.minute else null,
+                                    badges = { l -> o.awayByLesson[l.number].orEmpty().map { "$it poza szkołą" } },
                                     modifier = Modifier.padding(top = 8.dp),
                                 )
                             }

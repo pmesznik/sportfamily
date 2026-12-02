@@ -96,6 +96,7 @@ object PlanExport {
                 when (o.event.category) {
                     Category.SPORT -> "Sport"; Category.SCHOOL -> "Szkoła"; Category.EXTRA -> "Zajęcia"
                     Category.FAMILY -> "Rodzina"; Category.IMPORTANT -> "Ważne"
+                    Category.DOCTOR -> "Lekarz"; Category.BIRTHDAY -> "Urodziny"; Category.GUESTS -> "Goście"; Category.OUTING -> "Wyjście"; Category.TRIP -> "Wyjazd rodzinny"
                 },
                 listOf(o.event.placeName, o.event.address).filter { it.isNotBlank() }.joinToString(", "),
                 o.departure?.let { hm(it.hour * 60 + it.minute) }.orEmpty(),

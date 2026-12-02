@@ -7,7 +7,9 @@ import pl.sportfamily.app.data.Child
 import pl.sportfamily.app.data.EventChild
 import pl.sportfamily.app.data.EventEntity
 import pl.sportfamily.app.data.EventException
+import pl.sportfamily.app.data.EventPerson
 import pl.sportfamily.app.data.Person
+import pl.sportfamily.app.data.asMember
 import pl.sportfamily.app.data.SchoolKind
 import pl.sportfamily.app.data.TaskEntity
 import java.time.DayOfWeek
@@ -21,6 +23,8 @@ data class PlannerData(
     val persons: List<Person> = emptyList(),
     val events: List<EventEntity> = emptyList(),
     val eventChildren: List<EventChild> = emptyList(),
+    /** Dorośli uczestnicy wydarzeń (kolizje osób). */
+    val eventPersons: List<EventPerson> = emptyList(),
     val exceptions: List<EventException> = emptyList(),
     val checklist: List<ChecklistItem> = emptyList(),
     val checks: List<ChecklistCheck> = emptyList(),
@@ -34,6 +38,9 @@ data class PlannerData(
     /** Województwo do terminu ferii; null = ferie nieuwzględniane. */
     val voivodeship: Voivodeship? = null,
 ) {
+    /** Domownicy: rodzina (z kolorem i własnymi zajęciami). Osoby spoza rodziny tylko wożą dzieci. */
+    val family: List<Person> get() = persons.filter { it.isFamily }
+
     /** Dni bez lekcji w przedziale, z opisem (święta, przerwy, ferie, dni dodane ręcznie). */
     fun daysOff(from: LocalDate, to: LocalDate): Map<LocalDate, String> =
         SchoolCalendar.daysOff(from, to, voivodeship, customDaysOff)
@@ -65,14 +72,29 @@ data class Occurrence(
     val stayFrom: String? = null,
     /** Dziecko zostaje na miejscu na kolejne zajęcia w tym samym miejscu (nazwa tamtych zajęć). */
     val stayFor: String? = null,
+    /** Dorośli uczestnicy (np. tata na wizycie u lekarza). */
+    val people: List<Person> = emptyList(),
+    /** W tym terminie nie sprawdzamy kolizji dorosłych. */
+    val skipPeopleConflicts: Boolean = false,
+    /** Numery lekcji, które dziecko ma wolne z powodu wyjścia ze szkoły (kino, wycieczka). */
+    val skippedLessons: Set<Int> = emptySet(),
+    /** Lekcje, na których nie ma tylko części dzieci z bloku szkoły: numer lekcji -> imiona dzieci poza szkołą. */
+    val awayByLesson: Map<Int, List<String>> = emptyMap(),
 ) {
+    /** Lekcje tego dnia bez tych, które pokrywa wyjście. */
+    val lessonList: List<Lesson> get() = Lessons.parse(event.notes).filter { it.number !in skippedLessons }
+    val isOuting: Boolean get() = event.category == Category.TRIP || (event.category == Category.SCHOOL && event.schoolKind == SchoolKind.OUTING)
     val key: String get() = "${event.id}_${date.toEpochDay()}"
+    /** Dzieci i dorośli uczestnicy razem (do kolorów i znaczników). Dorośli mają ujemne id. */
+    val attendees: List<Child> get() = children + people.map { it.asMember() }
+    /** Samo wydarzenie dorosłych, np. wizyta taty u lekarza: bez dojazdu i osób wożących. */
+    val adultsOnly: Boolean get() = children.isEmpty() && people.isNotEmpty()
     val allDay: Boolean get() = event.allDay
     val multiDay: Boolean get() = event.endDay > event.startDay
 
     /** Godzina wyjazdu: start minus dojazd minus zapas. Brak, gdy dojazd nieustawiony. */
     val departure: LocalDateTime?
-        get() = if (event.travelMinutes > 0 && !event.allDay && stayFrom == null && !noTransport && !dropOffNA)
+        get() = if (event.travelMinutes > 0 && !event.allDay && stayFrom == null && !noTransport && !dropOffNA && !adultsOnly)
             start.minusMinutes((event.travelMinutes + event.bufferMinutes).toLong()) else null
 
     val checklistDone: Int get() = checklist.count { it.id in checkedIds }
@@ -80,13 +102,13 @@ data class Occurrence(
     val needsDropOff: Boolean get() = needsTransport && stayFrom == null && !dropOffNA
     val needsPickUp: Boolean get() = needsTransport && stayFor == null && !pickUpNA
     val needsTransport: Boolean
-        get() = !noTransport && (event.travelMinutes > 0 || event.placeName.isNotBlank()) && !event.allDay && event.category != Category.SCHOOL
+        get() = !noTransport && !adultsOnly && (event.travelMinutes > 0 || event.placeName.isNotBlank()) && !event.allDay && (event.category != Category.SCHOOL || event.schoolKind == SchoolKind.OUTING)
 
     fun overlapsDay(day: LocalDate): Boolean =
         !start.toLocalDate().isAfter(day) && !end.toLocalDate().isBefore(day)
 }
 
-enum class ConflictKind { NO_DRIVER, NO_PICKUP, CHILD_OVERLAP, DRIVER_OVERLAP }
+enum class ConflictKind { NO_DRIVER, NO_PICKUP, CHILD_OVERLAP, DRIVER_OVERLAP, PERSON_OVERLAP }
 
 data class Conflict(val kind: ConflictKind, val a: Occurrence, val b: Occurrence? = null)
 
@@ -122,6 +144,7 @@ object Planner {
         val childById = data.children.associateBy { it.id }
         val personById = data.persons.associateBy { it.id }
         val childrenByEvent = data.eventChildren.groupBy({ it.eventId }, { it.childId })
+        val peopleByEvent = data.eventPersons.groupBy({ it.eventId }, { it.personId })
         val cancelled = data.exceptions.groupBy({ it.eventId }, { it.day })
         val itemsByEvent = data.checklist.groupBy { it.eventId }
         val checksByDay = data.checks.groupBy({ it.day }, { it.itemId })
@@ -179,10 +202,49 @@ object Planner {
                     noTransport = ov?.noTransport ?: e.noTransport,
                     dropOffNA = isNA(ov?.dropOffPersonId, rule?.dropOffPersonId, e.dropOffPersonId),
                     pickUpNA = isNA(ov?.pickUpPersonId, rule?.pickUpPersonId, e.pickUpPersonId),
+                    people = peopleByEvent[e.id].orEmpty().mapNotNull { personById[it] },
+                    skipPeopleConflicts = ov?.skipPeopleConflicts ?: false,
                 )
             }
         }.sortedWith(compareBy<Occurrence>({ !it.allDay }, { it.start }, { it.event.title }))
+            .let { applyOutings(it) }
             .let { markStays(it) }
+    }
+
+    private fun isLessonBlock(o: Occurrence) =
+        o.event.category == Category.SCHOOL && (o.event.schoolKind == null || o.event.schoolKind == SchoolKind.LESSONS)
+
+    /** Wyjście ze szkoły zabiera dziecku lekcje, które wypadają w jego czasie; gdy nic nie zostaje, blok lekcji znika. */
+    private fun applyOutings(all: List<Occurrence>): List<Occurrence> {
+        val outings = all.filter { it.isOuting }
+        if (outings.isEmpty()) return all
+        return all.mapNotNull { o ->
+            if (!isLessonBlock(o)) return@mapNotNull o
+            val kids = o.children.map { it.id }.toSet()
+            val mine = outings.filter { out -> out.children.any { it.id in kids } }
+            if (mine.isEmpty()) return@mapNotNull o
+            val lessons = Lessons.parse(o.event.notes)
+            if (lessons.isEmpty()) {
+                // Bez rozpisanych lekcji: blok znika, gdy wyjście obejmuje cały jego czas.
+                return@mapNotNull if (mine.any { !it.start.isAfter(o.start) && !it.end.isBefore(o.end) }) null else o
+            }
+            fun skippedBy(c: Child): Set<Int> = lessons.filter { l ->
+                val ls = o.date.atStartOfDay().plusMinutes(l.startMinute.toLong())
+                val le = o.date.atStartOfDay().plusMinutes(l.endMinute.toLong())
+                outings.any { out -> out.children.any { it.id == c.id } && out.start.isBefore(le) && out.end.isAfter(ls) }
+            }.map { it.number }.toSet()
+            val perChild = o.children.associateWith { skippedBy(it) }
+            // Znika to, czego nie ma żadne dziecko z bloku; reszta dostaje oznaczenie, kto jest poza szkołą.
+            val skipped = perChild.values.reduce { a, b -> a intersect b }
+            val away = lessons.map { it.number }.filter { it !in skipped }.mapNotNull { n ->
+                perChild.filter { n in it.value }.keys.map { it.name }.takeIf { it.isNotEmpty() }?.let { n to it }
+            }.toMap()
+            when {
+                skipped.size == lessons.size -> null
+                skipped.isEmpty() && away.isEmpty() -> o
+                else -> o.copy(skippedLessons = skipped, awayByLesson = away)
+            }
+        }
     }
 
     /** Maks. przerwa, w której dziecko zostaje na miejscu między zajęciami w tym samym miejscu. */
@@ -227,6 +289,10 @@ object Planner {
                 out += Conflict(ConflictKind.CHILD_OVERLAP, a, b)
                 continue
             }
+            if (personConflict(a, b) || personConflict(b, a)) {
+                out += Conflict(ConflictKind.PERSON_OVERLAP, a, b)
+                continue
+            }
             if (a.dropOff != null && a.dropOff.id == b.dropOff?.id && a.departure != null && b.departure != null &&
                 a.event.placeName != b.event.placeName &&
                 overlaps(a.departure!!, a.start, b.departure!!, b.start)
@@ -246,6 +312,18 @@ object Planner {
             }
         }
         return out.sortedBy { it.a.start }
+    }
+
+    /** Dorosły uczestnik [a] jest w tym czasie zajęty czymś innym w [b]: też jako uczestnik albo wiozący/odbierający. */
+    private fun personConflict(a: Occurrence, b: Occurrence): Boolean {
+        if (a.people.isEmpty() || a.skipPeopleConflicts) return false
+        return a.people.any { p ->
+            val attends = b.people.any { it.id == p.id } && !b.skipPeopleConflicts && overlaps(a.start, a.end, b.start, b.end)
+            val drops = b.dropOff?.id == p.id && b.departure != null && overlaps(a.start, a.end, b.departure!!, b.start)
+            val picks = b.pickUp?.id == p.id && b.stayFor == null && b.needsPickUp &&
+                overlaps(a.start, a.end, b.end, b.end.plusMinutes(b.event.travelMinutes.toLong()))
+            attends || drops || picks
+        }
     }
 
     /** [pick] odbiera osoba, która w tym samym czasie ma zawieźć [drop]. */

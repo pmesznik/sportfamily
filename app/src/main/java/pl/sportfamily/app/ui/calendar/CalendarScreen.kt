@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pl.sportfamily.app.data.Category
+import pl.sportfamily.app.data.asMember
 import pl.sportfamily.app.domain.Occurrence
 import pl.sportfamily.app.domain.Planner
 import pl.sportfamily.app.domain.PlannerData
@@ -105,7 +106,7 @@ fun CalendarScreen(
     val visible = remember(all, hiddenChildren, hiddenCats) {
         all.filter { o ->
             o.event.category.name !in hiddenCats &&
-                (o.children.isEmpty() || o.children.any { it.id !in hiddenChildren })
+                (o.attendees.isEmpty() || o.attendees.any { it.id !in hiddenChildren })
         }
     }
     val conflicts = remember(visible) { Planner.conflicts(visible) }
@@ -155,7 +156,7 @@ fun CalendarScreen(
         }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(data.children, key = { "k${it.id}" }) { c ->
+                items(data.children + data.family.map { it.asMember() }, key = { "k${it.id}" }) { c ->
                     val on = c.id !in hiddenChildren
                     FilterChip(
                         selected = on,
@@ -226,7 +227,7 @@ private fun WeekStrip(monday: LocalDate, selected: LocalDate, today: LocalDate, 
             val dayOcc = occ.filter { it.overlapsDay(d) }
             val dots: List<Color> = buildList {
                 if (dayOcc.any { it.key in conflictKeys }) add(sf.error.main)
-                dayOcc.flatMap { it.children }.distinctBy { it.id }.forEach { add(Color(it.colorArgb)) }
+                dayOcc.flatMap { it.attendees }.distinctBy { it.id }.forEach { add(Color(it.colorArgb)) }
                 if (dayOcc.any { it.event.category == Category.IMPORTANT }) add(sf.important.main)
             }.take(3)
             Column(
@@ -279,7 +280,7 @@ fun AgendaCard(o: Occurrence, day: LocalDate, conflict: Boolean, onClick: () -> 
                 Text(o.event.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     color = if (important) tone.onContainer else MaterialTheme.colorScheme.onSurface)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
-                    if (o.children.isNotEmpty()) { KidDots(o.children, 20.dp); Box(Modifier.width(6.dp)) }
+                    if (o.attendees.isNotEmpty()) { KidDots(o.attendees, 20.dp); Box(Modifier.width(6.dp)) }
                     val noDriver = o.needsDropOff && o.dropOff == null
                     if (noDriver) {
                         Text("Brak kierowcy", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = sf.error.onContainer)

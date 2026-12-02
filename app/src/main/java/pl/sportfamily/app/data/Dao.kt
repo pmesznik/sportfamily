@@ -24,6 +24,18 @@ interface PlannerDao {
     @Query("SELECT * FROM event_children")
     fun observeEventChildren(): Flow<List<EventChild>>
 
+    @Query("SELECT * FROM event_persons")
+    fun observeEventPersons(): Flow<List<EventPerson>>
+
+    @Query("SELECT personId FROM event_persons WHERE eventId = :eventId")
+    suspend fun getEventPersonIds(eventId: Long): List<Long>
+
+    @Query("DELETE FROM event_persons WHERE eventId = :eventId")
+    suspend fun clearEventPersons(eventId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertEventPersons(links: List<EventPerson>)
+
     @Query("SELECT * FROM event_exceptions")
     fun observeExceptions(): Flow<List<EventException>>
 
@@ -129,8 +141,8 @@ interface PlannerDao {
     suspend fun deleteOverride(eventId: Long, day: Long)
 
     @Transaction
-    suspend fun saveEventWithRules(event: EventEntity, childIds: List<Long>, checklist: List<ChecklistItem>, rules: List<EventDayRule>): Long {
-        val id = saveEvent(event, childIds, checklist)
+    suspend fun saveEventWithRules(event: EventEntity, childIds: List<Long>, checklist: List<ChecklistItem>, rules: List<EventDayRule>, personIds: List<Long> = emptyList()): Long {
+        val id = saveEvent(event, childIds, checklist, personIds)
         clearDayRules(id)
         if (event.repeatDays != 0) insertDayRules(rules.map { it.copy(eventId = id) })
         return id
@@ -141,12 +153,14 @@ interface PlannerDao {
     @Delete suspend fun deleteTask(task: TaskEntity)
 
     @Transaction
-    suspend fun saveEvent(event: EventEntity, childIds: List<Long>, checklist: List<ChecklistItem>): Long {
+    suspend fun saveEvent(event: EventEntity, childIds: List<Long>, checklist: List<ChecklistItem>, personIds: List<Long> = emptyList()): Long {
         val id = if (event.id == 0L) insertEvent(event) else {
             updateEvent(event); event.id
         }
         clearEventChildren(id)
         insertEventChildren(childIds.map { EventChild(id, it) })
+        clearEventPersons(id)
+        insertEventPersons(personIds.map { EventPerson(id, it) })
         val kept = checklist.filter { it.id != 0L }.map { it.id }
         deleteChecklistExcept(id, kept.ifEmpty { listOf(-1L) })
         checklist.forEachIndexed { i, item -> upsertChecklistItem(item.copy(eventId = id, position = i)) }

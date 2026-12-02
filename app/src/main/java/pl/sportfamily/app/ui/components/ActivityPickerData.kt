@@ -27,7 +27,7 @@ fun pickerGroups(category: Category): List<PickerGroup> {
     val primary: (PickerGroup) -> Boolean = when (category) {
         Category.SPORT -> { g -> g.category == Category.SPORT }
         Category.EXTRA, Category.SCHOOL -> { g -> g.category == Category.EXTRA }
-        Category.FAMILY, Category.IMPORTANT -> { g -> g.category == Category.FAMILY }
+        Category.FAMILY, Category.IMPORTANT, Category.DOCTOR, Category.BIRTHDAY, Category.GUESTS, Category.OUTING, Category.TRIP -> { g -> g.category == Category.FAMILY }
     }
     return all.filter(primary) + all.filterNot(primary)
 }

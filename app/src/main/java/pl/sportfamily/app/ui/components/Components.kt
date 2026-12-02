@@ -1,5 +1,8 @@
 package pl.sportfamily.app.ui.components
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -82,7 +85,7 @@ fun SfCard(
     val border = if (shadow) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val body: @Composable () -> Unit = { Column(Modifier.padding(padding), content = content) }
     if (onClick != null) {
-        Surface(onClick = onClick, modifier = modifier, shape = shape, color = color,
+        Surface(onClick = onClick, modifier = modifier.pressScale(0.97f), shape = shape, color = color,
             shadowElevation = if (shadow) 1.dp else 0.dp, border = border, content = body)
     } else {
         Surface(modifier = modifier, shape = shape, color = color,
@@ -165,11 +168,15 @@ fun SectionHeader(title: String, action: String? = null, onAction: (() -> Unit)?
 @Composable
 fun SquareCheck(checked: Boolean, onToggle: () -> Unit, label: String) {
     val sf = Sf.colors
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Box(
         Modifier
             .size(48.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Checkbox, onClickLabel = label, onClick = onToggle),
+            .clickable(role = Role.Checkbox, onClickLabel = label, onClick = {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                onToggle()
+            }),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -213,9 +220,16 @@ fun EmptyState(icon: ImageVector, title: String, text: String, modifier: Modifie
             .padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Ikona delikatnie "oddycha", żeby pusty ekran nie był martwy.
+        val breathe by androidx.compose.animation.core.rememberInfiniteTransition(label = "oddech").animateFloat(
+            1f, 1.08f,
+            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "oddech",
+        )
         Box(
             Modifier
                 .size(72.dp)
+                .graphicsLayer { scaleX = breathe; scaleY = breathe }
                 .clip(CircleShape)
                 .background(Sf.colors.brand.container),
             contentAlignment = Alignment.Center,
@@ -246,6 +260,11 @@ fun categoryLabel(c: Category): String = when (c) {
     Category.EXTRA -> "Zajęcia"
     Category.FAMILY -> "Rodzina"
     Category.IMPORTANT -> "Ważne"
+    Category.DOCTOR -> "Lekarz"
+    Category.BIRTHDAY -> "Urodziny"
+    Category.GUESTS -> "Goście"
+    Category.OUTING -> "Wyjście"
+    Category.TRIP -> "Wyjazd rodzinny"
 }
 
 fun schoolKindLabel(k: SchoolKind): String = when (k) {
@@ -255,6 +274,7 @@ fun schoolKindLabel(k: SchoolKind): String = when (k) {
     SchoolKind.HOMEWORK -> "Praca domowa"
     SchoolKind.PROJECT -> "Projekt"
     SchoolKind.SCHOOL_EVENT -> "Wydarzenie szkolne"
+    SchoolKind.OUTING -> "Wyjście ze szkoły"
 }
 
 /** Ikona kategorii (linia z paczki; kropkę dorysowuje [SfIcon]). */
@@ -264,6 +284,11 @@ fun categoryIcon(c: Category): ImageVector = AppIcons.icon(when (c) {
     Category.EXTRA -> "kat-zajecia"
     Category.FAMILY -> "kat-rodzina"
     Category.IMPORTANT -> "kat-wazne"
+    Category.DOCTOR -> "lekarz"
+    Category.BIRTHDAY -> "urodziny"
+    Category.GUESTS -> "kat-rodzina"
+    Category.OUTING -> "wyjazd"
+    Category.TRIP -> "wyjazd"
 }).line
 
 private val GenericWords = setOf("nauka", "nauki", "zajęcia", "kurs", "lekcja", "lekcje", "warsztaty", "sekcja", "kółko", "koło", "grupa", "gry", "trening", "treningi")
