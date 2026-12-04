@@ -287,6 +287,7 @@ private fun App(vm: MainViewModel = viewModel()) {
                     data = d, today = today, contentPadding = pad,
                     onBack = { nav.popBackStack() }, onApplyLessons = { id, changes -> vm.applyLessons(id, changes) },
                     canUndo = vm.planUndo.collectAsState().value, onUndoLessons = { vm.undoLessons(it) },
+                    autoPlan = vm.planAuto.collectAsState().value, onAutoPlan = { id, on -> vm.setPlanAuto(id, on) },
                 )
             }
             composable("children") {

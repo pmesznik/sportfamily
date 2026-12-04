@@ -51,6 +51,8 @@ fun SchoolScreen(
     onApplyLessons: (Long, List<LibrusTimetable.Change>) -> Unit,
     canUndo: Set<Long>,
     onUndoLessons: (Long) -> Unit,
+    autoPlan: Set<Long>,
+    onAutoPlan: (Long, Boolean) -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val gate = rememberPasswordGate()
@@ -121,7 +123,8 @@ fun SchoolScreen(
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 SchoolSections(data, school, child.id, today, onGrade = { detail = it }, onApplyLessons = { onApplyLessons(child.id, it) },
-                    canUndo = child.id in canUndo, onUndoLessons = { onUndoLessons(child.id) })
+                    canUndo = child.id in canUndo, onUndoLessons = { onUndoLessons(child.id) },
+                    autoPlan = child.id in autoPlan, onAutoPlan = { onAutoPlan(child.id, it) })
                 MoreDrawer("Konto Librusa", "Odświeżanie i wylogowanie", startOpen = true) {
                     LibrusChildCard(child, onChanged = { version++ })
                 }

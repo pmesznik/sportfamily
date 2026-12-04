@@ -19,6 +19,43 @@ import pl.sportfamily.app.domain.Planner
 object LibrusTimetable {
     const val TAG = "librus-plan"
 
+    /**
+     * Od kiedy i do kiedy wstawiamy plan. W wakacje plan zaczyna się 1 września nowego roku szkolnego
+     * i trwa do ostatniego piątku czerwca, poza wakacjami zaczyna się dziś.
+     */
+    fun period(today: LocalDate): Pair<LocalDate, LocalDate> {
+        val summer = today.isAfter(Planner.schoolYearEnd(today.year)) && today.monthValue < 9
+        return if (summer) LocalDate.of(today.year, 9, 1) to Planner.schoolYearEnd(today.year + 1)
+        else today to Planner.schoolYearEnd(if (today.monthValue >= 9) today.year + 1 else today.year)
+    }
+
+    /** Poniedziałek tygodnia do pobrania: w wakacje pierwszy pełny tydzień roku szkolnego, poza nimi przyszły tydzień. */
+    fun weekToFetch(today: LocalDate): LocalDate {
+        val summer = today.isAfter(Planner.schoolYearEnd(today.year)) && today.monthValue < 9
+        val base = if (summer) LocalDate.of(today.year, 9, 1) else today
+        return base.with(java.time.temporal.TemporalAdjusters.next(DayOfWeek.MONDAY))
+    }
+
+    fun signature(lessons: List<LibrusLesson>): String =
+        lessons.sortedWith(compareBy({ it.day }, { it.from })).joinToString("|") { "${it.day}.${it.number}.${it.from}-${it.to}.${it.subject}" }.hashCode().toString()
+
+    /** [apply]: wstaw teraz. [pending]: co zapamiętać do następnego pobrania (null = nic nie czeka). */
+    data class AutoStep(val apply: Boolean, val pending: String?)
+
+    /**
+     * Automatyczna aktualizacja ostrożnie: zmianę wstawiamy dopiero, gdy ten sam plan widzimy w dwóch
+     * pobraniach oddalonych o co najmniej [minGapMillis], żeby jednorazowy tydzień (wycieczka, zastępstwa)
+     * nie przepisał stałego planu. [pending] ma postać "podpis@czas".
+     */
+    fun autoStep(result: Result, signature: String, pending: String?, now: Long, minGapMillis: Long = 12 * 3600_000L): AutoStep {
+        if (result.save.isEmpty()) return AutoStep(false, null)
+        val sig = pending?.substringBefore('@')
+        val since = pending?.substringAfter('@', "")?.toLongOrNull()
+        if (sig == signature && since != null && now - since >= minGapMillis) return AutoStep(true, null)
+        if (sig == signature && since != null) return AutoStep(false, pending)
+        return AutoStep(false, "$signature@$now")
+    }
+
     data class Change(val event: EventEntity, val childIds: List<Long>)
 
     data class Result(val save: List<Change>, val days: List<Int>)
@@ -60,9 +97,10 @@ object LibrusTimetable {
         val imported = week.fold(0) { mask, (day, _) -> mask or Planner.dayBit(DayOfWeek.of(day)) }
 
         val kidsOf = links.groupBy({ it.eventId }, { it.childId })
-        val blocks = events.filter {
-            isLessons(it) && childId in kidsOf[it.id].orEmpty() && (it.repeatUntilDay ?: Long.MAX_VALUE) >= today.toEpochDay()
-        }
+        val mine = events.filter { isLessons(it) && childId in kidsOf[it.id].orEmpty() }
+        val blocks = mine.filter { (it.repeatUntilDay ?: Long.MAX_VALUE) >= today.toEpochDay() }
+        // Miejsce i osoby wożące bierzemy też z bloków z zeszłego roku szkolnego (najnowszy pierwszy).
+        val inherit = mine.sortedByDescending { it.repeatUntilDay ?: Long.MAX_VALUE }
         // Własny blok jednego dnia można po prostu zaktualizować (po jednym na dzień).
         val reuse = blocks.filter { kidsOf[it.id] == listOf(childId) && Integer.bitCount(it.repeatDays) == 1 && it.repeatDays and imported != 0 }
             .distinctBy { it.repeatDays }.associateBy { it.repeatDays }
@@ -90,7 +128,7 @@ object LibrusTimetable {
             val old = reuse[bit]
             if (old == null) {
                 // Miejsce, dojazd i osoby wożące przejmujemy z dotychczasowego bloku tego dnia.
-                val from = blocks.firstOrNull { it.repeatDays and bit != 0 }
+                val from = inherit.firstOrNull { it.repeatDays and bit != 0 }
                 save += Change(
                     EventEntity(
                         title = "Szkoła", category = Category.SCHOOL, schoolKind = SchoolKind.LESSONS,
@@ -104,7 +142,8 @@ object LibrusTimetable {
                     listOf(childId),
                 )
             } else {
-                val e = old.copy(startMinute = start, endMinute = end, notes = notes)
+                // Blok przejmuje Librus (znacznik), więc ponowny import z Excela z zastąpieniem go nie zdubluje.
+                val e = old.copy(startMinute = start, endMinute = end, notes = notes, importTag = TAG)
                 if (e != old) save += Change(e, listOf(childId))
             }
         }
