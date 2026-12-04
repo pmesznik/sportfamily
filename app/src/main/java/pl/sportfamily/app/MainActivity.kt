@@ -273,6 +273,7 @@ private fun App(vm: MainViewModel = viewModel()) {
                     selected = calendarDay, onSelect = { calendarDay = it },
                     onOpen = { o -> nav.navigate("event/${o.event.id}/${o.date.toEpochDay()}") },
                     onSearch = { nav.navigate("search") { launchSingleTop = true } },
+                    librus = vm.librusStatus.collectAsState().value, onRefreshLibrus = { vm.refreshLibrus(d.children) },
                 )
             }
             composable("search") {
@@ -285,8 +286,7 @@ private fun App(vm: MainViewModel = viewModel()) {
             composable("school") {
                 pl.sportfamily.app.ui.school.SchoolScreen(
                     data = d, today = today, contentPadding = pad,
-                    onBack = { nav.popBackStack() }, onApplyLessons = { id, changes -> vm.applyLessons(id, changes) },
-                    canUndo = vm.planUndo.collectAsState().value, onUndoLessons = { vm.undoLessons(it) },
+                    onBack = { nav.popBackStack() },
                 )
             }
             composable("children") {

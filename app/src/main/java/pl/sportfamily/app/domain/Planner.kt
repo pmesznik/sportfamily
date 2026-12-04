@@ -113,6 +113,10 @@ enum class ConflictKind { NO_DRIVER, NO_PICKUP, CHILD_OVERLAP, DRIVER_OVERLAP, P
 data class Conflict(val kind: ConflictKind, val a: Occurrence, val b: Occurrence? = null)
 
 object Planner {
+    /** Polski rok szkolny kończy się w ostatni piątek czerwca. */
+    fun schoolYearEnd(year: Int): LocalDate =
+        LocalDate.of(year, 6, 30).with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.FRIDAY))
+
 
     fun dayBit(dow: DayOfWeek): Int = 1 shl (dow.value - 1)
 

@@ -3,6 +3,7 @@ package pl.sportfamily.app.ui.more
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -11,8 +12,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,6 +110,19 @@ internal fun LibrusChildCard(child: Child, onChanged: () -> Unit = {}) {
             ) { Text(if (busy) "Pobieram..." else "Zaloguj i pobierz dane") }
         } else {
             Text("Pobrano ${a.fetchedAt}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val off = vm.planAutoOff.collectAsState().value
+            val canUndo = vm.planUndo.collectAsState().value
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("Plan lekcji z Librusa w kalendarzu")
+                    Text(
+                        "Plan, zadania i terminy trafiają do kalendarza same, także w nowym roku szkolnym. Zmiana planu wchodzi, gdy widać ją w dwóch pobraniach.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = child.id !in off, onCheckedChange = { vm.setPlanAuto(child.id, it) })
+            }
+            if (child.id in canUndo) TextButton(onClick = { vm.undoLessons(child.id) }) { Text("Cofnij ostatnią zmianę planu") }
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { fetch(a.login, a.password) }, enabled = !busy) { Text(if (busy) "Pobieram..." else "Odśwież") }
                 TextButton(
