@@ -23,6 +23,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -178,6 +179,26 @@ private fun App(vm: MainViewModel = viewModel()) {
     if (d == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
+    }
+
+    LaunchedEffect(Unit) { vm.autoRefreshLibrus(d.children) }
+    val news by vm.gradeNews.collectAsState()
+    if (news.isNotEmpty()) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = vm::dismissGradeNews,
+            title = { Text(if (news.size == 1) "Nowa ocena" else "Nowe oceny (${news.size})") },
+            text = {
+                Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    news.take(12).forEach { (child, g) ->
+                        Text(
+                            "$child: ${g.subject}, ${g.grade}" + listOf(g.category, g.date).filter { it.isNotBlank() }.joinToString(prefix = " (", postfix = ")"),
+                        )
+                    }
+                    if (news.size > 12) Text("i ${news.size - 12} więcej w panelu Szkoła")
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = vm::dismissGradeNews) { Text("OK") } },
+        )
     }
 
     Scaffold(

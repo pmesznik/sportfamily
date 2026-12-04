@@ -99,6 +99,10 @@ interface PlannerDao {
     @Query("SELECT COUNT(*) FROM checklist_checks WHERE itemId = :itemId AND day = :day")
     suspend fun isChecked(itemId: Long, day: Long): Int
 
+    /** Wpisy z kalendarza dodane z Librusa dla dziecka. */
+    @Query("SELECT * FROM events WHERE importTag LIKE 'librus-cal:%' AND id IN (SELECT eventId FROM event_children WHERE childId = :childId)")
+    suspend fun librusEvents(childId: Long): List<EventEntity>
+
     /** Usuwa wcześniej zaimportowany plan danego dziecka. */
     @Query("DELETE FROM events WHERE importTag = :tag AND id IN (SELECT eventId FROM event_children WHERE childId = :childId)")
     suspend fun deleteImported(tag: String, childId: Long): Int

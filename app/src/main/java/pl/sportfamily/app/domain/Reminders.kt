@@ -88,7 +88,7 @@ object ReminderPlanner {
             }
 
             // Kartkówka, sprawdzian, praca domowa, projekt: wieczorem dzień wcześniej, z zakresem materiału.
-            if (prefs.schoolTasks && SchoolTasks.isTask(o.event)) {
+            if (prefs.schoolTasks && (SchoolTasks.isTask(o.event) || pl.sportfamily.app.librus.LibrusCalendar.isOurs(o.event))) {
                 val at = o.date.minusDays(1).atTime(prefs.packingHour, 0)
                 val kind = SchoolTasks.label(o.event.schoolKind!!).lowercase()
                 val subject = o.event.title.substringAfter(':', o.event.title).trim()

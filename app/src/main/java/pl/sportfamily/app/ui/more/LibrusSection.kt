@@ -57,6 +57,7 @@ fun LibrusSection(children: List<Child>, gate: PasswordGate, onOpenSchool: () ->
 internal fun LibrusChildCard(child: Child, onChanged: () -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
+    val vm: pl.sportfamily.app.ui.MainViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     var account by remember(child.id) { mutableStateOf(LibrusStore.load(context, child.id)) }
     // Celowo remember, nie rememberSaveable: hasło nie trafia do zapisanego stanu ekranu.
     var login by remember(child.id) { mutableStateOf("") }
@@ -73,6 +74,7 @@ internal fun LibrusChildCard(child: Child, onChanged: () -> Unit = {}) {
                 val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
                 val fresh = LibrusAccount(user, pass, now, data)
                 LibrusStore.save(context, child.id, fresh)
+                vm.onLibrusFetched(child, account?.data, data)
                 account = fresh
                 password = ""
                 onChanged()

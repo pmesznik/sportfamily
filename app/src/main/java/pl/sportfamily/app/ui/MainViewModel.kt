@@ -82,6 +82,60 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         planUndo.value -= childId
     }
 
+    private val calPrefs = app.getSharedPreferences("librus_calendar", android.content.Context.MODE_PRIVATE)
+
+    /** Nowe oceny z ostatniego pobrania do pokazania w okienku: (imię dziecka, ocena). */
+    val gradeNews = MutableStateFlow<List<Pair<String, pl.sportfamily.app.librus.LibrusGrade>>>(emptyList())
+    fun dismissGradeNews() { gradeNews.value = emptyList() }
+
+    /**
+     * Po każdym pobraniu z Librusa: wpisy do kalendarza dziecka i okienko z nowymi ocenami.
+     * Wywołuje się z ekranu Librusa (ręczne odświeżenie) i z automatycznego odświeżenia po starcie.
+     */
+    fun onLibrusFetched(child: Child, previous: pl.sportfamily.app.librus.LibrusData?, fresh: pl.sportfamily.app.librus.LibrusData) = viewModelScope.launch {
+        val today = LocalDate.now()
+        if ("terminarz" !in fresh.unavailable || "zadania domowe" !in fresh.unavailable) {
+            val key = "seen_${child.id}"
+            val seen = calPrefs.getStringSet(key, emptySet()).orEmpty()
+            // Dział niedostępny dla konta nic nie wnosi: jego wpisów nigdy nie było, więc nic nie zostanie usunięte.
+            val items = pl.sportfamily.app.librus.LibrusCalendar.items(fresh, today)
+            val newSeen = repo.syncLibrusCalendar(child.id, items, seen, today, "terminarz" !in fresh.unavailable, "zadania domowe" !in fresh.unavailable)
+            calPrefs.edit().putStringSet(key, newSeen).apply()
+        }
+        val news = pl.sportfamily.app.librus.LibrusCalendar.newGrades(previous, fresh, today).map { child.name to it }
+        if (news.isNotEmpty()) gradeNews.value = gradeNews.value + news
+    }
+
+    private var autoChecked = false
+
+    /** Raz po starcie: dla dzieci z kontem Librusa, którego dane mają ponad 6 godzin, odświeża je po cichu. */
+    fun autoRefreshLibrus(children: List<Child>) {
+        if (autoChecked) return
+        autoChecked = true
+        val ctx = getApplication<Application>()
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
+        children.forEach { child ->
+            viewModelScope.launch {
+                val account = withContext(Dispatchers.IO) { pl.sportfamily.app.librus.LibrusStore.load(ctx, child.id) } ?: return@launch
+                val last = runCatching { LocalDateTime.parse(account.fetchedAt, fmt) }.getOrNull()
+                val tried = calPrefs.getLong("try_${child.id}", 0)
+                val sixHours = 6 * 3600_000L
+                if ((last != null && java.time.Duration.between(last, LocalDateTime.now()).toMillis() < sixHours) ||
+                    System.currentTimeMillis() - tried < sixHours) return@launch
+                // Próbę zapisujemy przed pobraniem: błędne hasło nie może się powtarzać przy każdym uruchomieniu.
+                calPrefs.edit().putLong("try_${child.id}", System.currentTimeMillis()).apply()
+                runCatching {
+                    val data = pl.sportfamily.app.librus.LibrusClient.fetch(account.login, account.password)
+                    val now = LocalDateTime.now().format(fmt)
+                    withContext(Dispatchers.IO) {
+                        pl.sportfamily.app.librus.LibrusStore.save(ctx, child.id, pl.sportfamily.app.librus.LibrusAccount(account.login, account.password, now, data))
+                    }
+                    onLibrusFetched(child, account.data, data)
+                }
+            }
+        }
+    }
+
     fun addSchoolDayOff(day: LocalDate, label: String) = viewModelScope.launch { repo.addSchoolDayOff(day, label) }
     fun deleteSchoolDayOff(day: LocalDate) = viewModelScope.launch { repo.deleteSchoolDayOff(day) }
 

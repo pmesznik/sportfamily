@@ -230,7 +230,8 @@ internal fun WeekSection(data: PlannerData, school: LibrusData, childId: Long, t
     val occurrences = remember(data, today, childId) {
         Planner.occurrences(data, today, today.plusDays(30)).filter { o -> o.children.any { it.id == childId } && o.event.category == Category.SCHOOL }
     }
-    val fromCalendar = occurrences.filter { it.event.schoolKind == SchoolKind.QUIZ || it.event.schoolKind == SchoolKind.TEST }
+    // Wpisy dodane z Librusa są już na liście z Librusa, więc ich tu nie dublujemy.
+    val fromCalendar = occurrences.filter { !pl.sportfamily.app.librus.LibrusCalendar.isOurs(it.event) }.filter { it.event.schoolKind == SchoolKind.QUIZ || it.event.schoolKind == SchoolKind.TEST }
         .map { Soon(it.date, it.event.title, it.event.notes) }
     val fromLibrus = LibrusStats.upcoming(school.events, today, 40).filter(LibrusStats::isTest).mapNotNull { e ->
         val date = runCatching { LocalDate.parse(e.date) }.getOrNull() ?: return@mapNotNull null

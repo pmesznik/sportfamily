@@ -7,6 +7,7 @@ import pl.sportfamily.app.ui.components.SfIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,6 +98,10 @@ fun CalendarScreen(
     var hiddenChildren by rememberSaveable { mutableStateOf(setOf<Long>()) }
     var hiddenCats by rememberSaveable { mutableStateOf(setOf<String>()) }
 
+    // Dzień stuknięty w tygodniu albo w siatce miesiąca otwiera podgląd z jego wydarzeniami.
+    var previewDay by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    val pick: (LocalDate) -> Unit = { onSelect(it); previewDay = it }
+
     val monday = selected.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val monthStart = selected.withDayOfMonth(1)
     val rangeFrom = if (mode == 0) monday else monthStart.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -182,7 +187,7 @@ fun CalendarScreen(
 
         if (mode == 0) {
             // Pasek dni zostaje na górze przy przewijaniu, żeby zawsze dało się stuknąć inny dzień.
-            stickyHeader { Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = if (pinned) contentPadding.calculateTopPadding() else 0.dp, bottom = 6.dp)) { WeekStrip(monday, selected, today, visible, conflictKeys, onSelect) } }
+            stickyHeader { Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = if (pinned) contentPadding.calculateTopPadding() else 0.dp, bottom = 6.dp)) { WeekStrip(monday, selected, today, visible, conflictKeys, pick) } }
             shownDays.forEach { day ->
                 val dayOcc = visible.filter { it.overlapsDay(day) }
                 val offLabel = daysOff[day]?.takeIf { day.dayOfWeek.value <= 5 }
@@ -214,7 +219,38 @@ fun CalendarScreen(
                 }
             }
         } else {
-            item { MonthGrid(selected, today, visible, daysOff, onSelect = { onSelect(it); mode = 0 }) }
+            item { MonthGrid(selected, today, visible, daysOff, onSelect = pick) }
+        }
+    }
+
+    previewDay?.let { d ->
+        DayPreview(
+            d, today, visible.filter { it.overlapsDay(d) }, conflictKeys,
+            daysOff[d]?.takeIf { d.dayOfWeek.value <= 5 }, onOpen, onDismiss = { previewDay = null },
+        )
+    }
+}
+
+/** Podgląd jednego dnia: dzień wolny, wyjścia i wszystkie wpisy (lekcje, kartkówki, zadania, zajęcia). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DayPreview(
+    day: LocalDate, today: LocalDate, occ: List<Occurrence>, conflictKeys: Set<String>, offLabel: String?,
+    onOpen: (Occurrence) -> Unit, onDismiss: () -> Unit,
+) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+        ) {
+            Text(
+                if (day == today) "Dziś, ${day.dayMonthLabel()}" else day.longLabel(),
+                style = MaterialTheme.typography.titleMedium,
+                color = if (day == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            if (offLabel != null) ToneChip("Bez lekcji: $offLabel", Sf.colors.school, AppIcons.dzienWolny, Modifier.padding(bottom = 8.dp))
+            if (occ.isEmpty()) Text("Nic nie zaplanowano.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            occ.forEach { o -> AgendaCard(o, day, o.key in conflictKeys, onClick = { onDismiss(); onOpen(o) }) }
         }
     }
 }
@@ -360,7 +396,7 @@ private fun MonthGrid(selected: LocalDate, today: LocalDate, occ: List<Occurrenc
         }
     }
     Text(
-        "Dotknij dnia, żeby zobaczyć jego tydzień. Paski to kolory kategorii, zwykłe lekcje są ukryte. Zielone tło: dzień bez lekcji.",
+        "Dotknij dnia, żeby zobaczyć, co jest zaplanowane. Paski to kolory kategorii, zwykłe lekcje są ukryte. Zielone tło: dzień bez lekcji.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 10.dp, start = 4.dp),
     )
