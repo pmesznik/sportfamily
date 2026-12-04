@@ -396,7 +396,7 @@ private fun MonthGrid(selected: LocalDate, today: LocalDate, occ: List<Occurrenc
         }
     }
     Text(
-        "Dotknij dnia, żeby zobaczyć jego tydzień. Paski to kolory kategorii, zwykłe lekcje są ukryte. Zielone tło: dzień bez lekcji.",
+        "Dotknij dnia, żeby zobaczyć, co jest zaplanowane. Paski to kolory kategorii, zwykłe lekcje są ukryte. Zielone tło: dzień bez lekcji.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 10.dp, start = 4.dp),
     )
