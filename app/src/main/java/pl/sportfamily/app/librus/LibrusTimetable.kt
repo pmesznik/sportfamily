@@ -44,17 +44,23 @@ object LibrusTimetable {
 
     /**
      * Automatyczna aktualizacja ostrożnie: zmianę wstawiamy dopiero, gdy ten sam plan widzimy w dwóch
-     * pobraniach oddalonych o co najmniej [minGapMillis], żeby jednorazowy tydzień (wycieczka, zastępstwa)
-     * nie przepisał stałego planu. [pending] ma postać "podpis@czas".
+     * pobraniach z różnych tygodni ([week]) i oddalonych o co najmniej [minGapMillis], żeby jednorazowy
+     * tydzień (wycieczka, zastępstwa) nie przepisał stałego planu. [pending] ma postać "podpis@czas@tydzień".
+     * [immediate] (pierwszy plan dziecka albo nowy rok szkolny) wstawia od razu.
      */
-    fun autoStep(result: Result, signature: String, pending: String?, now: Long, minGapMillis: Long = 12 * 3600_000L, immediate: Boolean = false): AutoStep {
+    fun autoStep(
+        result: Result, signature: String, pending: String?, now: Long, week: String = "",
+        minGapMillis: Long = 12 * 3600_000L, immediate: Boolean = false,
+    ): AutoStep {
         if (result.save.isEmpty()) return AutoStep(false, null)
         if (immediate) return AutoStep(true, null)
-        val sig = pending?.substringBefore('@')
-        val since = pending?.substringAfter('@', "")?.toLongOrNull()
-        if (sig == signature && since != null && now - since >= minGapMillis) return AutoStep(true, null)
-        if (sig == signature && since != null) return AutoStep(false, pending)
-        return AutoStep(false, "$signature@$now")
+        val parts = pending?.split('@').orEmpty()
+        val sameSig = parts.getOrNull(0) == signature
+        val since = parts.getOrNull(1)?.toLongOrNull()
+        val firstWeek = parts.getOrNull(2).orEmpty()
+        if (sameSig && since != null && firstWeek != week && now - since >= minGapMillis) return AutoStep(true, null)
+        if (sameSig && since != null) return AutoStep(false, pending)
+        return AutoStep(false, "$signature@$now@$week")
     }
 
     data class Change(val event: EventEntity, val childIds: List<Long>)
