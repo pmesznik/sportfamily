@@ -93,6 +93,8 @@ fun CalendarScreen(
     onSelect: (LocalDate) -> Unit,
     onOpen: (Occurrence) -> Unit,
     onSearch: () -> Unit = {},
+    librus: pl.sportfamily.app.ui.LibrusStatus = pl.sportfamily.app.ui.LibrusStatus(),
+    onRefreshLibrus: () -> Unit = {},
 ) {
     var mode by rememberSaveable { mutableIntStateOf(0) } // 0 tydzień, 1 miesiąc
     var hiddenChildren by rememberSaveable { mutableStateOf(setOf<Long>()) }
@@ -135,6 +137,7 @@ fun CalendarScreen(
 
     LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = contentPadding.calculateTopPadding() + 8.dp, bottom = contentPadding.calculateBottomPadding() + 96.dp)) {
         item {
+          Column {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -150,6 +153,8 @@ fun CalendarScreen(
                 IconButton(onClick = { onSelect(if (mode == 0) selected.minusWeeks(1) else selected.minusMonths(1)) }) { SfIcon(AppIcons.poprzedni, "Wcześniej") }
                 IconButton(onClick = { onSelect(if (mode == 0) selected.plusWeeks(1) else selected.plusMonths(1)) }) { SfIcon(AppIcons.nastepny, "Później") }
             }
+            LibrusBar(librus, onRefreshLibrus)
+          }
         }
         item {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
@@ -400,4 +405,28 @@ private fun MonthGrid(selected: LocalDate, today: LocalDate, occ: List<Occurrenc
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 10.dp, start = 4.dp),
     )
+}
+
+/** Stan danych z Librusa pod tytułem kalendarza: kiedy pobrano, czy są aktualne i przycisk pobrania. */
+@Composable
+private fun LibrusBar(status: pl.sportfamily.app.ui.LibrusStatus, onRefresh: () -> Unit) {
+    if (status.accounts == 0) return
+    val fmt = remember { java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm") }
+    val age = status.fetched?.let { java.time.Duration.between(it, java.time.LocalDateTime.now()) }
+    val stale = age == null || age.toHours() >= 24
+    val when_ = status.fetched?.format(fmt)
+    val (text, color) = when {
+        status.busy -> "Pobieram dane z Librusa..." to MaterialTheme.colorScheme.onSurfaceVariant
+        status.error != null -> "Pobieranie nie udało się: ${status.error}. Dane z Librusa " + (if (when_ != null) "z $when_ mogą być nieaktualne." else "są niepełne.") to MaterialTheme.colorScheme.error
+        status.justOk -> "Udało się. Dane z Librusa aktualne, pobrano $when_." to Sf.colors.school.main
+        stale -> (if (when_ != null) "Dane z Librusa mogą być nieaktualne, pobrano $when_." else "Dane z Librusa jeszcze nie zostały pobrane.") to MaterialTheme.colorScheme.error
+        else -> "Dane z Librusa aktualne, pobrano $when_." to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = color)
+        androidx.compose.material3.OutlinedButton(onClick = onRefresh, enabled = !status.busy) {
+            if (status.busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            else Text("Pobierz dane z Librusa")
+        }
+    }
 }

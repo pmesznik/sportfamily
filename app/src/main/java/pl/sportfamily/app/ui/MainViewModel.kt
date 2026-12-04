@@ -137,31 +137,78 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var autoChecked = false
+    private val librusFmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
+
+    /** Stan pobierania z Librusa pokazany w kalendarzu. */
+    val librusStatus = MutableStateFlow(LibrusStatus())
+
+    /** Czyta z dysku, kiedy ostatnio pobrano dane (najstarsze z kont dzieci, żeby "aktualne" nie kłamało). */
+    private suspend fun reloadLibrusStatus(children: List<Child>) {
+        val ctx = getApplication<Application>()
+        val accounts = withContext(Dispatchers.IO) { children.mapNotNull { pl.sportfamily.app.librus.LibrusStore.load(ctx, it.id) } }
+        val oldest = accounts.map { runCatching { LocalDateTime.parse(it.fetchedAt, librusFmt) }.getOrNull() }.let { l -> if (l.any { it == null }) null else l.filterNotNull().minOrNull() }
+        librusStatus.value = librusStatus.value.copy(accounts = accounts.size, fetched = oldest)
+    }
+
+    /** Jedno pobranie dla dziecka. Zwraca opis błędu albo null, gdy się udało. */
+    private suspend fun fetchLibrusChild(child: Child, account: pl.sportfamily.app.librus.LibrusAccount): String? {
+        val ctx = getApplication<Application>()
+        return try {
+            val data = pl.sportfamily.app.librus.LibrusClient.fetch(account.login, account.password)
+            val now = LocalDateTime.now().format(librusFmt)
+            withContext(Dispatchers.IO) {
+                pl.sportfamily.app.librus.LibrusStore.save(ctx, child.id, pl.sportfamily.app.librus.LibrusAccount(account.login, account.password, now, data))
+            }
+            onLibrusFetched(child, account.data, data).join()
+            null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: pl.sportfamily.app.librus.LibrusException) {
+            e.message ?: "Librus odmówił pobrania."
+        } catch (e: java.io.IOException) {
+            "brak połączenia z Librusem"
+        } catch (e: Exception) {
+            "nie udało się pobrać danych"
+        }
+    }
+
+    /** Przycisk "Pobierz dane z Librusa": pobiera dla wszystkich dzieci z kontem i pokazuje wynik. */
+    fun refreshLibrus(children: List<Child>) {
+        if (librusStatus.value.busy) return
+        librusStatus.value = librusStatus.value.copy(busy = true, error = null, justOk = false)
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            var error: String? = null
+            for (child in children) {
+                val account = withContext(Dispatchers.IO) { pl.sportfamily.app.librus.LibrusStore.load(ctx, child.id) } ?: continue
+                calPrefs.edit().putLong("try_${child.id}", System.currentTimeMillis()).apply()
+                fetchLibrusChild(child, account)?.let { error = (error?.plus("; ") ?: "") + "${child.name}: $it" }
+            }
+            reloadLibrusStatus(children)
+            librusStatus.value = librusStatus.value.copy(busy = false, error = error, justOk = error == null)
+        }
+    }
 
     /** Raz po starcie: dla dzieci z kontem Librusa, którego dane mają ponad 6 godzin, odświeża je po cichu. */
     fun autoRefreshLibrus(children: List<Child>) {
         if (autoChecked) return
         autoChecked = true
         val ctx = getApplication<Application>()
-        val fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
-        children.forEach { child ->
-            viewModelScope.launch {
-                val account = withContext(Dispatchers.IO) { pl.sportfamily.app.librus.LibrusStore.load(ctx, child.id) } ?: return@launch
-                val last = runCatching { LocalDateTime.parse(account.fetchedAt, fmt) }.getOrNull()
+        viewModelScope.launch {
+            reloadLibrusStatus(children)
+            children.forEach { child ->
+                val account = withContext(Dispatchers.IO) { pl.sportfamily.app.librus.LibrusStore.load(ctx, child.id) } ?: return@forEach
+                val last = runCatching { LocalDateTime.parse(account.fetchedAt, librusFmt) }.getOrNull()
                 val tried = calPrefs.getLong("try_${child.id}", 0)
                 val sixHours = 6 * 3600_000L
                 if ((last != null && java.time.Duration.between(last, LocalDateTime.now()).toMillis() < sixHours) ||
-                    System.currentTimeMillis() - tried < sixHours) return@launch
+                    System.currentTimeMillis() - tried < sixHours) return@forEach
                 // Próbę zapisujemy przed pobraniem: błędne hasło nie może się powtarzać przy każdym uruchomieniu.
                 calPrefs.edit().putLong("try_${child.id}", System.currentTimeMillis()).apply()
-                runCatching {
-                    val data = pl.sportfamily.app.librus.LibrusClient.fetch(account.login, account.password)
-                    val now = LocalDateTime.now().format(fmt)
-                    withContext(Dispatchers.IO) {
-                        pl.sportfamily.app.librus.LibrusStore.save(ctx, child.id, pl.sportfamily.app.librus.LibrusAccount(account.login, account.password, now, data))
-                    }
-                    onLibrusFetched(child, account.data, data)
-                }
+                librusStatus.value = librusStatus.value.copy(busy = true)
+                val error = fetchLibrusChild(child, account)
+                reloadLibrusStatus(children)
+                librusStatus.value = librusStatus.value.copy(busy = false, error = error?.let { "${child.name}: $it" }, justOk = false)
             }
         }
     }
@@ -238,3 +285,12 @@ data class EventDraftSource(
 )
 
 data class ImportDraft(val plan: ParsedPlan, val sheetName: String)
+
+/** [fetched] to najstarsze pobranie z kont dzieci; [error] to powód nieudanego ostatniego pobrania. */
+data class LibrusStatus(
+    val accounts: Int = 0,
+    val fetched: LocalDateTime? = null,
+    val busy: Boolean = false,
+    val error: String? = null,
+    val justOk: Boolean = false,
+)

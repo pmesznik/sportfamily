@@ -273,6 +273,7 @@ private fun App(vm: MainViewModel = viewModel()) {
                     selected = calendarDay, onSelect = { calendarDay = it },
                     onOpen = { o -> nav.navigate("event/${o.event.id}/${o.date.toEpochDay()}") },
                     onSearch = { nav.navigate("search") { launchSingleTop = true } },
+                    librus = vm.librusStatus.collectAsState().value, onRefreshLibrus = { vm.refreshLibrus(d.children) },
                 )
             }
             composable("search") {
