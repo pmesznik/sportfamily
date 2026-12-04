@@ -110,7 +110,12 @@ interface PlannerDao {
     /** Zapisuje import. Zastępuje tylko wydarzenia z tym samym znacznikiem (plan lekcji albo kalendarium). */
     @Transaction
     suspend fun importEvents(childId: Long, replace: Boolean, events: List<Pair<EventEntity, List<Long>>>, daysOff: List<SchoolDayOff>): Int {
-        if (replace) events.mapNotNull { it.first.importTag }.toSet().forEach { deleteImported(it, childId) }
+        if (replace) {
+            val tags = events.mapNotNull { it.first.importTag }.toMutableSet()
+            // Plan lekcji z Excela zastępuje też bloki lekcji, które przejął Librus, żeby nie było duplikatów.
+            if (events.any { it.first.category == Category.SCHOOL && it.first.schoolKind == SchoolKind.LESSONS }) tags += "librus-plan"
+            tags.forEach { deleteImported(it, childId) }
+        }
         events.forEach { (e, kids) -> saveEvent(e, kids, emptyList()) }
         daysOff.forEach { upsertSchoolDayOff(it) }
         return events.size

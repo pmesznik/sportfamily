@@ -82,6 +82,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         planUndo.value -= childId
     }
 
+    private val autoPrefs = app.getSharedPreferences("librus_plan_auto", android.content.Context.MODE_PRIVATE)
+
+    /** Dzieci, którym użytkownik wyłączył samoczynną aktualizację planu (domyślnie jest włączona). */
+    val planAutoOff = MutableStateFlow(autoPrefs.all.keys.filter { it.startsWith("off_") }.mapNotNull { it.removePrefix("off_").toLongOrNull() }.toSet())
+
+    fun setPlanAuto(childId: Long, on: Boolean) {
+        autoPrefs.edit().apply { if (on) remove("off_$childId") else { putBoolean("off_$childId", true); remove("pending_$childId") } }.apply()
+        planAutoOff.value = if (on) planAutoOff.value - childId else planAutoOff.value + childId
+    }
+
+    /** Po pobraniu: jeśli plan z Librusa różni się od kalendarza i jest ten sam w dwóch pobraniach, wstawia go. */
+    private suspend fun autoApplyPlan(child: Child, lessons: List<pl.sportfamily.app.librus.LibrusLesson>) {
+        val d = data.value ?: return
+        val (from, until) = pl.sportfamily.app.librus.LibrusTimetable.period(LocalDate.now())
+        val result = pl.sportfamily.app.librus.LibrusTimetable.merge(lessons, d.events, d.eventChildren, child.id, from, until)
+        val key = "pending_${child.id}"
+        // Pierwsze wstawienie planu dziecka (jeszcze nic od Librusa) robimy od razu, dalsze zmiany dopiero po potwierdzeniu.
+        val kids = d.eventChildren.filter { it.childId == child.id }.map { it.eventId }.toSet()
+        val first = d.events.none { it.importTag == pl.sportfamily.app.librus.LibrusTimetable.TAG && it.id in kids }
+        val step = pl.sportfamily.app.librus.LibrusTimetable.autoStep(
+            result, pl.sportfamily.app.librus.LibrusTimetable.signature(lessons), autoPrefs.getString(key, null), System.currentTimeMillis(), immediate = first,
+        )
+        autoPrefs.edit().apply { if (step.pending == null) remove(key) else putString(key, step.pending) }.apply()
+        if (step.apply) {
+            applyLessons(child.id, result.save).join()
+            message.value = "Plan lekcji ${child.name} zaktualizowany z Librusa. Cofniesz to w panelu Szkoła."
+        }
+    }
+
     private val calPrefs = app.getSharedPreferences("librus_calendar", android.content.Context.MODE_PRIVATE)
 
     /** Nowe oceny z ostatniego pobrania do pokazania w okienku: (imię dziecka, ocena). */
@@ -102,6 +131,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val newSeen = repo.syncLibrusCalendar(child.id, items, seen, today, "terminarz" !in fresh.unavailable, "zadania domowe" !in fresh.unavailable)
             calPrefs.edit().putStringSet(key, newSeen).apply()
         }
+        if (child.id !in planAutoOff.value && "plan lekcji" !in fresh.unavailable && fresh.timetable.isNotEmpty()) autoApplyPlan(child, fresh.timetable)
         val news = pl.sportfamily.app.librus.LibrusCalendar.newGrades(previous, fresh, today).map { child.name to it }
         if (news.isNotEmpty()) gradeNews.value = gradeNews.value + news
     }
