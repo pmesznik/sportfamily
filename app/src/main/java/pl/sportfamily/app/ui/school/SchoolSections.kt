@@ -96,11 +96,6 @@ internal fun SchoolSections(
     childId: Long,
     today: LocalDate,
     onGrade: (LibrusGrade) -> Unit,
-    onApplyLessons: (List<LibrusTimetable.Change>) -> Unit,
-    canUndo: Boolean,
-    onUndoLessons: () -> Unit,
-    autoPlan: Boolean,
-    onAutoPlan: (Boolean) -> Unit,
 ) {
     val semester = school.grades.maxOfOrNull { it.semester }?.coerceIn(1, 2) ?: 1
     val roman = if (semester == 1) "I" else "II"
@@ -128,8 +123,6 @@ internal fun SchoolSections(
             GradeRow(last, onGrade, withSubject = true)
         }
     }
-
-    Drawer("Ten tydzień", "Kartkówki, dni wolne i wyjścia", open = true) { WeekSection(data, school, childId, today) }
 
     SubjectsDrawer(school.grades, semester, onGrade)
 
@@ -181,125 +174,7 @@ internal fun SchoolSections(
         }
     }
 
-    val notes = LibrusStats.notes(school, semester, today)
-    Drawer("Do uwagi", if (notes.isEmpty()) "nic pilnego" else "${notes.size}", open = notes.isNotEmpty()) {
-        if (notes.isEmpty()) muted("Nic nie wymaga uwagi.")
-        notes.forEach { n ->
-            Column {
-                ToneChip(n.label, if (n.urgent) Sf.colors.important else Sf.colors.error)
-                Text(n.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
-            }
-        }
-    }
-
     AttendanceDrawer(school)
-
-    val homework = school.homework.sortedBy { it.due }
-    val open = homework.filter { it.due >= today.toString() }
-    Drawer("Zadania domowe", if ("zadania domowe" in school.unavailable) "niedostępne" else "do oddania: ${open.size}") {
-        val shown = open + homework.filter { it.due < today.toString() }.takeLast(5).reversed()
-        if (shown.isEmpty()) muted("Brak zadań.")
-        shown.forEach { h ->
-            Column {
-                Text(h.topic.ifBlank { "Zadanie" }, fontWeight = FontWeight.Bold)
-                if (h.text.isNotBlank()) Text(h.text, style = MaterialTheme.typography.bodyMedium)
-                muted(listOf("termin ${shortDate(h.due)}" + if (h.due < today.toString()) " (minął)" else "", h.teacher).filter { it.isNotBlank() }.joinToString(", "))
-            }
-        }
-    }
-
-    val upcoming = LibrusStats.upcoming(school.events, today)
-    Drawer("Terminarz", if ("terminarz" in school.unavailable) "niedostępny" else "nadchodzące: ${upcoming.size}") {
-        if (upcoming.isEmpty()) muted("Brak nadchodzących terminów.")
-        upcoming.forEach { e ->
-            DatedRow(
-                LocalDate.parse(e.date),
-                listOf(e.category, e.subject).filter { it.isNotBlank() }.joinToString(": ").ifBlank { "Termin" },
-                listOf(e.content, e.time, e.teacher).filter { it.isNotBlank() }.joinToString(", "),
-            )
-        }
-    }
-
-    TimetableDrawer(data, school.timetable, "plan lekcji" in school.unavailable, childId, today, onApplyLessons, canUndo, onUndoLessons, autoPlan, onAutoPlan)
-}
-
-private data class Soon(val date: LocalDate, val title: String, val detail: String)
-
-/** Pasek pięciu najbliższych dni szkolnych i najbliższe kartkówki (Librus i wpisy z kalendarza). */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun WeekSection(data: PlannerData, school: LibrusData, childId: Long, today: LocalDate) {
-    val days = generateSequence(today) { it.plusDays(1) }.filter { it.dayOfWeek.value <= 5 }.take(5).toList()
-    val occurrences = remember(data, today, childId) {
-        Planner.occurrences(data, today, today.plusDays(30)).filter { o -> o.children.any { it.id == childId } && o.event.category == Category.SCHOOL }
-    }
-    // Wpisy dodane z Librusa są już na liście z Librusa, więc ich tu nie dublujemy.
-    val fromCalendar = occurrences.filter { !pl.sportfamily.app.librus.LibrusCalendar.isOurs(it.event) }.filter { it.event.schoolKind == SchoolKind.QUIZ || it.event.schoolKind == SchoolKind.TEST }
-        .map { Soon(it.date, it.event.title, it.event.notes) }
-    val fromLibrus = LibrusStats.upcoming(school.events, today, 40).filter(LibrusStats::isTest).mapNotNull { e ->
-        val date = runCatching { LocalDate.parse(e.date) }.getOrNull() ?: return@mapNotNull null
-        Soon(date, listOf(e.category, e.subject).filter { it.isNotBlank() }.joinToString(": "), e.content)
-    }
-    val tests = (fromLibrus + fromCalendar).sortedBy { it.date }
-    val outings = occurrences.filter { it.event.schoolKind == SchoolKind.OUTING }.map { it.date }.toSet()
-    val off = data.daysOff(today, days.last())
-
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        days.forEach { d ->
-            val marks = listOfNotNull(
-                Sf.colors.accent.takeIf { tests.any { it.date == d } }?.let { it to "kartkówka" },
-                Sf.colors.school.main.takeIf { d in off }?.let { it to "wolne" },
-                Sf.colors.extra.main.takeIf { d in outings }?.let { it to "wyjście" },
-            )
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .then(if (d == today) Modifier.border(2.dp, Sf.colors.accent, RoundedCornerShape(14.dp)) else Modifier)
-                    .semantics(mergeDescendants = true) { contentDescription = "${d.format(dayMonth)} ${marks.joinToString { it.second }}" }
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                muted(d.format(dayName))
-                Text("${d.dayOfMonth}", fontWeight = FontWeight.Bold)
-                Row(Modifier.height(8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    marks.forEach { Dot(it.first) }
-                }
-            }
-        }
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        listOf("kartkówka" to Sf.colors.accent, "dzień wolny" to Sf.colors.school.main, "wyjście" to Sf.colors.extra.main).forEach { (label, color) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) { Dot(color); muted(label) }
-        }
-    }
-    muted("Najbliższe kartkówki i sprawdziany", Modifier.padding(top = 4.dp))
-    if (tests.isEmpty()) muted("Brak zapowiedzianych.")
-    tests.take(4).forEach {
-        DatedRow(it.date, it.title, it.detail, tag = if (it.date == today) "dziś" else if (it.date == today.plusDays(1)) "jutro" else null)
-    }
-}
-
-@Composable
-private fun Dot(color: Color) = Box(Modifier.size(8.dp).clip(CircleShape).background(color))
-
-@Composable
-private fun DatedRow(date: LocalDate, title: String, detail: String, tag: String? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(
-            Modifier.width(48.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("${date.dayOfMonth}", fontWeight = FontWeight.Bold)
-            muted(monthNames[date.monthValue - 1])
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold)
-            if (detail.isNotBlank()) muted(detail)
-        }
-        if (tag != null) ToneChip(tag, Sf.colors.important)
-    }
 }
 
 @Composable
@@ -392,74 +267,6 @@ private fun AttendanceDrawer(school: LibrusData) {
             }
         }
     }
-}
-
-@Composable
-private fun TimetableDrawer(
-    data: PlannerData,
-    lessons: List<LibrusLesson>,
-    unavailable: Boolean,
-    childId: Long,
-    today: LocalDate,
-    onApply: (List<LibrusTimetable.Change>) -> Unit,
-    canUndo: Boolean,
-    onUndo: () -> Unit,
-    auto: Boolean,
-    onAuto: (Boolean) -> Unit,
-) {
-    var confirm by remember { mutableStateOf(false) }
-    val period = remember(today) { LibrusTimetable.period(today) }
-    val result = remember(lessons, data.events, data.eventChildren, childId, today) {
-        LibrusTimetable.merge(lessons, data.events, data.eventChildren, childId, period.first, period.second)
-    }
-    Drawer("Plan lekcji", if (unavailable) "niedostępny" else if (lessons.isEmpty()) "brak" else "z Librusa") {
-        if (lessons.isEmpty()) muted("Librus nie podał planu na ten ani przyszły tydzień.")
-        lessons.groupBy { it.day }.toSortedMap().forEach { (day, list) ->
-            Text(weekDays[day - 1], fontWeight = FontWeight.Bold)
-            list.forEach { muted("${it.number}. ${it.from}-${it.to}  ${it.subject}") }
-        }
-        if (lessons.isNotEmpty()) {
-            if (result.save.isEmpty()) muted("Kalendarz ma już ten plan.")
-            else Button(onClick = { confirm = true }) { Text("Wstaw plan do kalendarza") }
-        }
-        if (lessons.isNotEmpty() || auto) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f)) {
-                    Text("Aktualizuj plan automatycznie")
-                    muted("Po pobraniu z Librusa plan sam się poprawi (też w nowym roku szkolnym), gdy ta sama zmiana pojawi się w dwóch pobraniach.")
-                }
-                Switch(checked = auto, onCheckedChange = onAuto)
-            }
-        }
-        if (canUndo) {
-            muted("Plan z Librusa jest wstawiony. Cofnięcie przywróci poprzednie bloki.")
-            TextButton(onClick = onUndo) { Text("Cofnij wstawienie planu") }
-        }
-    }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text("Wstawić plan lekcji?") },
-        text = {
-            val preview = LibrusTimetable.preview(lessons, data.events, data.eventChildren, childId, period.first)
-            val doubles = LibrusTimetable.possibleDuplicates(result.days, data.events, data.eventChildren, childId, period.first)
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Lekcje w blokach \"Szkoła\" zostaną zastąpione. Wyjścia, kartkówki i sprawdziany zostają. Zmianę można potem cofnąć.")
-                preview.forEach { d ->
-                    Column {
-                        Text(weekDays[d.day - 1], fontWeight = FontWeight.Bold)
-                        muted("Teraz: " + d.now.joinToString("; ").ifBlank { "brak" })
-                        muted("Po: ${d.after}")
-                    }
-                }
-                if (doubles.isNotEmpty()) Text(
-                    "Uwaga, te wpisy zostaną obok nowych i mogą się powtarzać: ${doubles.joinToString(", ")}.",
-                    color = Sf.colors.error.main,
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = { confirm = false; onApply(result.save); onAuto(true) }) { Text("Wstaw i aktualizuj automatycznie") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Anuluj") } },
-    )
 }
 
 @Composable

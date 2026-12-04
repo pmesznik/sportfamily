@@ -48,11 +48,6 @@ fun SchoolScreen(
     today: LocalDate,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
-    onApplyLessons: (Long, List<LibrusTimetable.Change>) -> Unit,
-    canUndo: Set<Long>,
-    onUndoLessons: (Long) -> Unit,
-    autoPlan: Set<Long>,
-    onAutoPlan: (Long, Boolean) -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val gate = rememberPasswordGate()
@@ -110,21 +105,15 @@ fun SchoolScreen(
         // Osobny stan szuflad i przełączników dla każdego dziecka.
         androidx.compose.runtime.key(child.id) {
             if (account == null) {
-                Text("Zaloguj konto Librusa, aby zobaczyć oceny, frekwencję i terminy.", Modifier.padding(top = 10.dp))
+                Text("Zaloguj konto Librusa, aby zobaczyć oceny i frekwencję. Plan lekcji, zadania i terminy trafią do kalendarza.", Modifier.padding(top = 10.dp))
                 LibrusChildCard(child, onChanged = { version++ })
-                // Terminy wpisane ręcznie do kalendarza pokazujemy także bez Librusa.
-                MoreDrawer("Ten tydzień", "Kartkówki, dni wolne i wyjścia z kalendarza", startOpen = true) {
-                    WeekSection(data, school, child.id, today)
-                }
             } else {
                 Text(
                     "Pobrano ${account.fetchedAt}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
                 )
-                SchoolSections(data, school, child.id, today, onGrade = { detail = it }, onApplyLessons = { onApplyLessons(child.id, it) },
-                    canUndo = child.id in canUndo, onUndoLessons = { onUndoLessons(child.id) },
-                    autoPlan = child.id in autoPlan, onAutoPlan = { onAutoPlan(child.id, it) })
+                SchoolSections(data, school, child.id, today, onGrade = { detail = it })
                 MoreDrawer("Konto Librusa", "Odświeżanie i wylogowanie", startOpen = true) {
                     LibrusChildCard(child, onChanged = { version++ })
                 }

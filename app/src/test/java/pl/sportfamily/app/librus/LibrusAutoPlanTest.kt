@@ -75,6 +75,7 @@ class LibrusAutoPlanTest {
         val r = LibrusTimetable.merge(plan, emptyList(), emptyList(), 1, LocalDate.of(2026, 12, 2), LocalDate.of(2027, 6, 25))
         val sig = LibrusTimetable.signature(plan)
         val h = 3600_000L
+        assertTrue(LibrusTimetable.autoStep(r, sig, null, 0, immediate = true).apply)
         val first = LibrusTimetable.autoStep(r, sig, null, 0)
         assertFalse(first.apply)
         val tooSoon = LibrusTimetable.autoStep(r, sig, first.pending, 6 * h)
