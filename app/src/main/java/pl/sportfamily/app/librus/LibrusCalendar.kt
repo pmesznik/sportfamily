@@ -92,12 +92,20 @@ object LibrusCalendar {
      */
     data class Plan(val toAdd: List<Item>, val toRemove: List<Long>, val seen: Set<String>)
 
-    fun plan(fresh: List<Item>, existing: List<EventEntity>, seen: Set<String>, today: LocalDate): Plan {
+    fun plan(
+        fresh: List<Item>, existing: List<EventEntity>, seen: Set<String>, today: LocalDate,
+        eventsAvailable: Boolean = true, homeworkAvailable: Boolean = true,
+    ): Plan {
         val have = existing.filter(::isOurs).mapNotNull { it.importTag }.toSet()
         val toAdd = fresh.filter { it.tag !in have && it.tag !in seen }
         val keep = fresh.map { it.tag }.toSet()
-        val toRemove = existing.filter { isOurs(it) && it.importTag !in keep && it.startDay >= today.toEpochDay() }.map { it.id }
-        return Plan(toAdd, toRemove, seen + fresh.map { it.tag })
+        // Dział, którego Librus chwilowo nie oddał, nie ma prawa kasować swoich wpisów.
+        val gone = existing.filter { e ->
+            val available = if (e.schoolKind == SchoolKind.HOMEWORK) homeworkAvailable else eventsAvailable
+            available && isOurs(e) && e.importTag !in keep && e.startDay >= today.toEpochDay()
+        }
+        // Skasowany wpis znika też ze "widzianych", żeby mógł wrócić, gdyby Librus go znów podał.
+        return Plan(toAdd, gone.map { it.id }, seen - gone.mapNotNull { it.importTag }.toSet() + fresh.map { it.tag })
     }
 
     /** Nowe oceny: tych z poprzedniego pobrania nie ma. Przy pierwszym pobraniu ([previous] == null) pokazujemy tylko dzisiejsze. */

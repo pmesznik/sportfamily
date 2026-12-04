@@ -96,8 +96,8 @@ class Repository(private val dao: PlannerDao) {
     }
 
     /** Dodaje do kalendarza dziecka nowe wpisy z Librusa i usuwa te, których Librus już nie ma. Zwraca nowy zbiór widzianych znaczników. */
-    suspend fun syncLibrusCalendar(childId: Long, fresh: List<pl.sportfamily.app.librus.LibrusCalendar.Item>, seen: Set<String>, today: LocalDate): Set<String> {
-        val plan = pl.sportfamily.app.librus.LibrusCalendar.plan(fresh, dao.librusEvents(childId), seen, today)
+    suspend fun syncLibrusCalendar(childId: Long, fresh: List<pl.sportfamily.app.librus.LibrusCalendar.Item>, seen: Set<String>, today: LocalDate, eventsAvailable: Boolean = true, homeworkAvailable: Boolean = true): Set<String> {
+        val plan = pl.sportfamily.app.librus.LibrusCalendar.plan(fresh, dao.librusEvents(childId), seen, today, eventsAvailable, homeworkAvailable)
         plan.toRemove.forEach { dao.deleteEvent(it) }
         plan.toAdd.forEach { dao.saveEvent(it.event, listOf(childId), emptyList()) }
         return plan.seen

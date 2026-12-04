@@ -99,7 +99,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val seen = calPrefs.getStringSet(key, emptySet()).orEmpty()
             // Dział niedostępny dla konta nic nie wnosi: jego wpisów nigdy nie było, więc nic nie zostanie usunięte.
             val items = pl.sportfamily.app.librus.LibrusCalendar.items(fresh, today)
-            val newSeen = repo.syncLibrusCalendar(child.id, items, seen, today)
+            val newSeen = repo.syncLibrusCalendar(child.id, items, seen, today, "terminarz" !in fresh.unavailable, "zadania domowe" !in fresh.unavailable)
             calPrefs.edit().putStringSet(key, newSeen).apply()
         }
         val news = pl.sportfamily.app.librus.LibrusCalendar.newGrades(previous, fresh, today).map { child.name to it }

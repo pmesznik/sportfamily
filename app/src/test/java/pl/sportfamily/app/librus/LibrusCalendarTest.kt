@@ -43,4 +43,15 @@ class LibrusCalendarTest {
         assertEquals(listOf(b), LibrusCalendar.newGrades(LibrusData(grades = listOf(a)), LibrusData(grades = listOf(a, b)), today))
         assertEquals(listOf(b), LibrusCalendar.newGrades(null, LibrusData(grades = listOf(a, b)), today))
     }
+
+    @Test fun unavailableSectionKeepsItsEntries() {
+        val items = LibrusCalendar.items(data, today)
+        val first = LibrusCalendar.plan(items, emptyList(), emptySet(), today)
+        val saved = first.toAdd.mapIndexed { i, it -> it.event.copy(id = i + 1L) }
+        // Librus nie oddał zadań domowych: ich wpis zostaje i nie jest dodawany ponownie.
+        val noHw = items.filter { it.event.schoolKind != SchoolKind.HOMEWORK }
+        val p = LibrusCalendar.plan(noHw, saved, first.seen, today, homeworkAvailable = false)
+        assertEquals(0, p.toRemove.size)
+        assertEquals(0, LibrusCalendar.plan(items, saved, p.seen, today).toAdd.size)
+    }
 }
