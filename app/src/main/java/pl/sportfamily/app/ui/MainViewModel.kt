@@ -100,14 +100,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val key = "pending_${child.id}"
         // Pierwsze wstawienie planu dziecka (jeszcze nic od Librusa) robimy od razu, dalsze zmiany dopiero po potwierdzeniu.
         val kids = d.eventChildren.filter { it.childId == child.id }.map { it.eventId }.toSet()
-        val first = d.events.none { it.importTag == pl.sportfamily.app.librus.LibrusTimetable.TAG && it.id in kids }
+        val first = d.events.none { it.importTag == pl.sportfamily.app.librus.LibrusTimetable.TAG && it.id in kids && (it.repeatUntilDay ?: Long.MAX_VALUE) >= from.toEpochDay() }
         val step = pl.sportfamily.app.librus.LibrusTimetable.autoStep(
-            result, pl.sportfamily.app.librus.LibrusTimetable.signature(lessons), autoPrefs.getString(key, null), System.currentTimeMillis(), immediate = first,
+            result, pl.sportfamily.app.librus.LibrusTimetable.signature(lessons), autoPrefs.getString(key, null), System.currentTimeMillis(),
+            week = pl.sportfamily.app.librus.LibrusTimetable.weekToFetch(LocalDate.now()).toString(), immediate = first,
         )
         autoPrefs.edit().apply { if (step.pending == null) remove(key) else putString(key, step.pending) }.apply()
         if (step.apply) {
             applyLessons(child.id, result.save).join()
-            message.value = "Plan lekcji ${child.name} zaktualizowany z Librusa. Cofniesz to w panelu Szkoła."
+            val doubles = pl.sportfamily.app.librus.LibrusTimetable.possibleDuplicates(result.days, d.events, d.eventChildren, child.id, from)
+            message.value = "Plan lekcji ${child.name} zaktualizowany z Librusa. Cofniesz to w Więcej > Librus." +
+                if (doubles.isEmpty()) "" else " Uwaga, te wpisy mogą się powtarzać z planem: ${doubles.joinToString(", ")}."
         }
     }
 

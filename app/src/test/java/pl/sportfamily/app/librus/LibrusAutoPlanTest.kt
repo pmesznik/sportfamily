@@ -76,19 +76,20 @@ class LibrusAutoPlanTest {
         val sig = LibrusTimetable.signature(plan)
         val h = 3600_000L
         assertTrue(LibrusTimetable.autoStep(r, sig, null, 0, immediate = true).apply)
-        val first = LibrusTimetable.autoStep(r, sig, null, 0)
+        val first = LibrusTimetable.autoStep(r, sig, null, 0, "2026-12-07")
         assertFalse(first.apply)
-        val tooSoon = LibrusTimetable.autoStep(r, sig, first.pending, 6 * h)
-        assertFalse(tooSoon.apply)
-        assertEquals(first.pending, tooSoon.pending)
-        val later = LibrusTimetable.autoStep(r, sig, first.pending, 13 * h)
+        // Ten sam tydzień nawet po dobie nie wystarcza: jednorazowy tydzień nie może przepisać planu.
+        assertFalse(LibrusTimetable.autoStep(r, sig, first.pending, 30 * h, "2026-12-07").apply)
+        // Inny tydzień, ale za wcześnie.
+        assertFalse(LibrusTimetable.autoStep(r, sig, first.pending, 6 * h, "2026-12-14").apply)
+        val later = LibrusTimetable.autoStep(r, sig, first.pending, 13 * h, "2026-12-14")
         assertTrue(later.apply)
         assertNull(later.pending)
-        // Jednorazowa zmiana (inny podpis) zaczyna odliczanie od nowa i nic nie wstawia.
-        val other = LibrusTimetable.autoStep(r, LibrusTimetable.signature(plan.drop(1)), first.pending, 13 * h)
+        // Inny podpis zaczyna odliczanie od nowa i nic nie wstawia.
+        val other = LibrusTimetable.autoStep(r, LibrusTimetable.signature(plan.drop(1)), first.pending, 13 * h, "2026-12-14")
         assertFalse(other.apply)
         // Kalendarz już zgodny: nic nie czeka.
         val same = LibrusTimetable.merge(plan, listOf(r.save.single().event.copy(id = 9)), listOf(EventChild(9, 1)), 1, LocalDate.of(2026, 12, 2), LocalDate.of(2027, 6, 25))
-        assertNull(LibrusTimetable.autoStep(same, sig, first.pending, 13 * h).pending)
+        assertNull(LibrusTimetable.autoStep(same, sig, first.pending, 13 * h, "2026-12-14").pending)
     }
 }
