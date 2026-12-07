@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -161,9 +162,12 @@ fun EventDetailScreen(
                         val now = java.time.LocalDateTime.now()
                         Text("Lekcje (${lessons.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val kids = occ.children.map { it.id }.toSet()
+                        val allChanges by pl.sportfamily.app.librus.LibrusChanges.state.collectAsState()
+                        val lessonChanges = remember(allChanges, kids, day, lessons) { pl.sportfamily.app.librus.LibrusChanges.forDay(allChanges, kids, day, lessons) }
                         pl.sportfamily.app.ui.components.LessonList(
                             lessons, if (day == now.toLocalDate()) now.hour * 60 + now.minute else null,
                             badges = { l -> pl.sportfamily.app.domain.SchoolTasks.forLesson(l, day, kids, dayOcc).mapNotNull { it.event.schoolKind }.map { pl.sportfamily.app.domain.SchoolTasks.label(it) } + occ.awayByLesson[l.number].orEmpty().map { "$it poza szkołą" } },
+                            changes = { l -> lessonChanges[l.number] },
                             onLessonClick = { lessonMenu = it },
                         )
                         Text("Stuknij przedmiot, żeby dodać kartkówkę, sprawdzian, pracę domową albo projekt.",

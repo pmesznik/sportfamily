@@ -87,12 +87,19 @@ object LibrusClient {
         // Najpierw przyszły tydzień (bez bieżących odwołań), a gdy jest pusty, to bieżący.
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val week = LibrusTimetable.weekToFetch(today)
-        var timetable = section("plan lekcji", "Timetables?weekStart=$week", LibrusParser::timetable)
+        val changes = LinkedHashSet<LibrusLessonChange>()
+        fun withChanges(body: String): String { runCatching { LibrusParser.changes(body) }.getOrNull()?.let { changes += it }; return body }
+        var currentFetched = false
+        var timetable = section("plan lekcji", "Timetables?weekStart=$week") { LibrusParser.timetable(withChanges(it)) }
         // W wakacje bieżącego tygodnia nie ma sensu pobierać: to plan zeszłego roku.
         if (timetable.isEmpty() && "plan lekcji" !in unavailable && week == monday.plusWeeks(1)) {
-            timetable = section("plan lekcji", "Timetables?weekStart=$monday", LibrusParser::timetable)
+            currentFetched = true
+            timetable = section("plan lekcji", "Timetables?weekStart=$monday") { LibrusParser.timetable(withChanges(it)) }
         }
-        LibrusData(grades, attendance, events, homework, timetable, unavailable.toList())
+        // Bieżący tydzień służy tylko do jednorazowych odwołań i zastępstw (plan stały bierzemy z następnego tygodnia).
+        // Jedno dodatkowe zapytanie przy tym samym pobraniu; jego brak nie jest błędem.
+        if (!currentFetched && monday != week) optional("Timetables?weekStart=$monday")?.let { withChanges(it) }
+        LibrusData(grades, attendance, events, homework, timetable, unavailable.toList(), changes.toList())
     }
     private class Session {
         private val cookies = CookieManager(null, CookiePolicy.ACCEPT_ALL)

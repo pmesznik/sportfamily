@@ -133,6 +133,31 @@ object LibrusParser {
         }.sortedWith(compareBy({ it.day }, { it.from }))
     }
 
+    /**
+     * Jednorazowe zmiany z tego samego formatu co [timetable]: odwołana lekcja (IsCanceled) albo zastępstwo
+     * (IsSubstitutionClass). Przedmiot z planu (OrgSubject), żeby dało się dopasować do stałej lekcji.
+     * Odwołanie ma pierwszeństwo przed zastępstwem w tym samym slocie.
+     */
+    fun changes(json: String): List<LibrusLessonChange> {
+        val table = JSONObject(json).getJSONObject("Timetable")
+        return table.keys().asSequence().toList().sorted().flatMap { key ->
+            runCatching { LocalDate.parse(key) }.getOrNull() ?: return@flatMap emptyList()
+            val slots = table.optJSONArray(key) ?: return@flatMap emptyList()
+            (0 until slots.length()).mapNotNull { i ->
+                val entries = slots.optJSONArray(i)?.objects().orEmpty()
+                val first = entries.firstOrNull() ?: return@mapNotNull null
+                val kind = when {
+                    entries.any { it.optBoolean("IsCanceled") } -> LibrusLessonChange.CANCELLED
+                    entries.any { it.optBoolean("IsSubstitutionClass") } -> LibrusLessonChange.SUBSTITUTION
+                    else -> return@mapNotNull null
+                }
+                val subject = entries.map { e -> (e.optJSONObject("OrgSubject") ?: e.optJSONObject("Subject"))?.text("Name").orEmpty() }
+                    .filter { it.isNotEmpty() }.distinct().joinToString(" / ")
+                LibrusLessonChange(key, first.text("LessonNo").toIntOrNull() ?: i, kind, subject)
+            }
+        }
+    }
+
     /** Przedmioty alfabetycznie, w każdym oceny od najnowszej. */
     fun bySubject(grades: List<LibrusGrade>): List<Pair<String, List<LibrusGrade>>> =
         grades.groupBy { it.subject }.toSortedMap(String.CASE_INSENSITIVE_ORDER)

@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -496,10 +497,13 @@ private fun TimelineRow(row: TimelineItem, now: LocalDateTime, onClick: () -> Un
                                 )
                             }
                             if (lessons.isNotEmpty()) {
+                                val allChanges by pl.sportfamily.app.librus.LibrusChanges.state.collectAsState()
+                                val lessonChanges = remember(allChanges, o.date, lessons) { pl.sportfamily.app.librus.LibrusChanges.forDay(allChanges, o.children.map { it.id }, o.date, lessons) }
                                 pl.sportfamily.app.ui.components.LessonList(
                                     lessons,
                                     nowMinute = if (o.date == now.toLocalDate()) now.hour * 60 + now.minute else null,
                                     badges = { l -> o.awayByLesson[l.number].orEmpty().map { "$it poza szkołą" } },
+                                    changes = { l -> lessonChanges[l.number] },
                                     modifier = Modifier.padding(top = 8.dp),
                                     onCurrentRow = { top, h -> lesson = top to h },
                                 )

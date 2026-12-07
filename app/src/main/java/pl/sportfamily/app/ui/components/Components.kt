@@ -399,6 +399,8 @@ fun LessonList(
     modifier: Modifier = Modifier,
     /** Plakietki przy przedmiocie, np. "Kartkówka". */
     badges: (pl.sportfamily.app.domain.Lesson) -> List<String> = { emptyList() },
+    /** Jednorazowa zmiana lekcji z Librusa: [LibrusLessonChange.CANCELLED] (przekreślenie) albo SUBSTITUTION (plakietka). */
+    changes: (pl.sportfamily.app.domain.Lesson) -> String? = { null },
     /** Stuknięcie w lekcję (null = lista tylko do odczytu). */
     onLessonClick: ((pl.sportfamily.app.domain.Lesson) -> Unit)? = null,
     /** Pozycja (góra i wysokość, w pikselach okna) wiersza trwającej lekcji; Dzisiaj rysuje w nim linię "teraz". */
@@ -440,12 +442,16 @@ fun LessonList(
                     modifier = Modifier.width(80.dp),
                 )
                 // Plakietki idą pod przedmiotem: obok niego długa (np. "Zosia poza szkołą") ściskała nazwę do jednej litery.
+                val change = changes(l)
+                val cancelled = change == pl.sportfamily.app.librus.LibrusLessonChange.CANCELLED
                 Column(Modifier.weight(1f).padding(end = 4.dp)) {
                     Text(
-                        l.subject, color = textColor, maxLines = 2,
+                        l.subject, color = if (cancelled) textColor.copy(alpha = 0.6f) else textColor, maxLines = 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        style = if (current) MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium,
+                        style = (if (current) MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium)
+                            .let { if (cancelled) it.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough) else it },
                     )
+                    if (change != null) ToneChip(pl.sportfamily.app.librus.LibrusChanges.label(change), sf.important, modifier = Modifier.padding(top = 2.dp))
                     // TERAZ pod nazwą (nie obok): obok ściskał kolumnę i słowo łamało się w środku.
                     if (current) ToneChip("TERAZ", sf.school, modifier = Modifier.padding(top = 2.dp))
                     badges(l).forEach { ToneChip(it, sf.important, modifier = Modifier.padding(top = 2.dp)) }
