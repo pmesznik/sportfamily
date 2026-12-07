@@ -53,6 +53,13 @@ class SchoolTasksTest {
         assertTrue(SchoolTasks.forLesson(polish, day, setOf(1L), occ(manual to 1L)).isEmpty())
     }
 
+    @Test fun taskWithSubjectIgnoresStartTimeOfOtherLesson() {
+        // Kartkówka z Librusa ma godzinę pierwszej lekcji, ale dotyczy matematyki: nie może wisieć przy polskim o tej samej godzinie.
+        val quiz = SchoolTasks.newTask(SchoolKind.QUIZ, math, day, "").copy(id = 40, startMinute = polish.startMinute, endMinute = polish.endMinute)
+        assertTrue(SchoolTasks.forLesson(polish, day, setOf(1L), occ(quiz to 1L)).isEmpty())
+        assertEquals(1, SchoolTasks.forLesson(math, day, setOf(1L), occ(quiz to 1L)).size)
+    }
+
     @Test fun reminderEveningBeforeWithScope() {
         val quiz = SchoolTasks.newTask(SchoolKind.QUIZ, math, day, "ułamki").copy(id = 30)
         val data = PlannerData(children = listOf(kid), events = listOf(quiz), eventChildren = listOf(EventChild(30, 1)))

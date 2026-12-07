@@ -133,6 +133,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (child.id !in planAutoOff.value && "plan lekcji" !in fresh.unavailable && fresh.timetable.isNotEmpty()) autoApplyPlan(child, fresh.timetable)
         val news = pl.sportfamily.app.librus.LibrusCalendar.newGrades(previous, fresh, today).map { child.name to it }
         if (news.isNotEmpty()) gradeNews.value = gradeNews.value + news
+        // Pasek w Kalendarzu ma pokazać świeżą godzinę także po pobraniu z ekranu Librus w Więcej.
+        reloadLibrusStatus(repo.data.first().children)
     }
 
     /** Wpisy z Librusa czekające na zgodę (tryb "pytaj najpierw"). */
