@@ -57,6 +57,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -458,11 +462,20 @@ private fun TimelineRow(row: TimelineItem, now: LocalDateTime, onClick: () -> Un
                     val total = java.time.Duration.between(o.start, o.end).seconds.coerceAtLeast(1).toFloat()
                     (java.time.Duration.between(o.start, now).seconds / total).coerceIn(0f, 1f)
                 } else null
+                // Z listą lekcji linia leży w wierszu trwającej lekcji (postęp w lekcji), inaczej przekreślałaby nagłówek karty.
+                var rowTop by remember { mutableStateOf(0f) }
+                var lesson by remember { mutableStateOf<Pair<Float, Float>?>(null) }
                 Row(
-                    Modifier.height(IntrinsicSize.Min).then(
+                    Modifier.height(IntrinsicSize.Min).onGloballyPositioned { rowTop = it.positionInRoot().y }.then(
                         if (frac == null) Modifier else Modifier.drawWithContent {
                             drawContent()
-                            val y = (size.height * frac).coerceIn(2.dp.toPx(), size.height - 2.dp.toPx())
+                            val cur = lesson
+                            val nowMin = now.hour * 60 + now.minute + now.second / 60f
+                            val cl = lessons.firstOrNull { nowMin >= it.startMinute && nowMin < it.endMinute }
+                            val y = if (cur != null && cl != null) {
+                                val p = ((nowMin - cl.startMinute) / (cl.endMinute - cl.startMinute)).coerceIn(0f, 1f)
+                                (cur.first - rowTop + cur.second * p).coerceIn(2.dp.toPx(), size.height - 2.dp.toPx())
+                            } else (size.height * frac).coerceIn(2.dp.toPx(), size.height - 2.dp.toPx())
                             drawLine(nowColor, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 2.dp.toPx())
                             drawCircle(nowColor, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(5.dp.toPx(), y))
                         }
@@ -488,6 +501,7 @@ private fun TimelineRow(row: TimelineItem, now: LocalDateTime, onClick: () -> Un
                                     nowMinute = if (o.date == now.toLocalDate()) now.hour * 60 + now.minute else null,
                                     badges = { l -> o.awayByLesson[l.number].orEmpty().map { "$it poza szkołą" } },
                                     modifier = Modifier.padding(top = 8.dp),
+                                    onCurrentRow = { top, h -> lesson = top to h },
                                 )
                             }
                         }
