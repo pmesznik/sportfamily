@@ -51,6 +51,17 @@ data class LibrusHomework(
 /** Lekcja z planu: [day] to 1 = poniedziałek ... 7 = niedziela. */
 data class LibrusLesson(val day: Int, val number: Int, val from: String, val to: String, val subject: String)
 
+/**
+ * Jednorazowa zmiana w planie na konkretny dzień: odwołana lekcja albo zastępstwo. [date] to ISO (2026-12-10),
+ * [kind] to [CANCELLED] albo [SUBSTITUTION]. Nigdy nie trafia do stałego planu tygodnia.
+ */
+data class LibrusLessonChange(val date: String, val number: Int, val kind: String, val subject: String) {
+    companion object {
+        const val CANCELLED = "cancelled"
+        const val SUBSTITUTION = "substitution"
+    }
+}
+
 /** Wszystko, co ostatnio pobraliśmy. [unavailable] to działy, których Librus nie udostępnił temu kontu. */
 data class LibrusData(
     val grades: List<LibrusGrade> = emptyList(),
@@ -59,6 +70,7 @@ data class LibrusData(
     val homework: List<LibrusHomework> = emptyList(),
     val timetable: List<LibrusLesson> = emptyList(),
     val unavailable: List<String> = emptyList(),
+    val changes: List<LibrusLessonChange> = emptyList(),
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("grades", array(grades) {
@@ -81,6 +93,9 @@ data class LibrusData(
             put("day", it.day).put("number", it.number).put("from", it.from).put("to", it.to).put("subject", it.subject)
         })
         .put("unavailable", JSONArray(unavailable))
+        .put("changes", array(changes) {
+            put("date", it.date).put("number", it.number).put("kind", it.kind).put("subject", it.subject)
+        })
 
     private fun <T> array(list: List<T>, fill: JSONObject.(T) -> Unit) =
         JSONArray(list.map { item -> JSONObject().apply { fill(item) } })
@@ -115,6 +130,9 @@ data class LibrusData(
                 },
                 timetable = read("timetable") {
                     LibrusLesson(it.optInt("day"), it.optInt("number"), it.optString("from"), it.optString("to"), it.optString("subject"))
+                },
+                changes = read("changes") {
+                    LibrusLessonChange(it.optString("date"), it.optInt("number"), it.optString("kind"), it.optString("subject"))
                 },
                 unavailable = missing?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
             )

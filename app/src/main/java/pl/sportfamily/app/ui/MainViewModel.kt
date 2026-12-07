@@ -166,9 +166,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Czyta z dysku, kiedy ostatnio pobrano dane (najstarsze z kont dzieci, żeby "aktualne" nie kłamało). */
     private suspend fun reloadLibrusStatus(children: List<Child>) {
         val ctx = getApplication<Application>()
-        val accounts = withContext(Dispatchers.IO) { children.mapNotNull { pl.sportfamily.app.librus.LibrusStore.load(ctx, it.id) } }
+        val loaded = withContext(Dispatchers.IO) { children.mapNotNull { c -> pl.sportfamily.app.librus.LibrusStore.load(ctx, c.id)?.let { c.id to it } } }
+        val accounts = loaded.map { it.second }
         val oldest = accounts.map { runCatching { LocalDateTime.parse(it.fetchedAt, librusFmt) }.getOrNull() }.let { l -> if (l.any { it == null }) null else l.filterNotNull().minOrNull() }
         librusStatus.value = librusStatus.value.copy(accounts = accounts.size, fetched = oldest)
+        pl.sportfamily.app.librus.LibrusChanges.state.value = loaded.associate { (id, a) -> id to a.data.changes }
     }
 
     /** Jedno pobranie dla dziecka. Zwraca opis błędu albo null, gdy się udało. */
