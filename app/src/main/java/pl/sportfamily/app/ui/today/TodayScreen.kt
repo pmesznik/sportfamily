@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -174,7 +175,8 @@ fun TodayScreen(
             item { Text("Dziś nic nie zaplanowano.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp)) }
         } else {
             val timeline = buildTimeline(todayOcc, today)
-            var nowShown = false
+            // Trwające zajęcie (np. szkoła) samo rysuje linię "teraz" w środku karty, więc osobna nie jest potrzebna.
+            var nowShown = timeline.any { !it.travel && isOngoing(it.occ, now) }
             timeline.forEach { row ->
                 if (!nowShown && row.time.isAfter(now)) {
                     nowShown = true
@@ -392,6 +394,9 @@ private fun buildTimeline(occ: List<Occurrence>, today: LocalDate): List<Timelin
     return items.sortedWith(compareBy({ it.time }, { !it.travel }))
 }
 
+private fun isOngoing(o: Occurrence, now: LocalDateTime) =
+    !o.allDay && !o.start.isAfter(now) && o.end.isAfter(now)
+
 @Composable
 private fun NowLine(now: LocalDateTime) {
     val c = Sf.colors.error.main
@@ -448,7 +453,21 @@ private fun TimelineRow(row: TimelineItem, now: LocalDateTime, onClick: () -> Un
                 val lessons = remember(o.event.notes, o.skippedLessons) {
                     if (o.event.category == Category.SCHOOL) o.lessonList else emptyList()
                 }
-                Row(Modifier.height(IntrinsicSize.Min)) {
+                val nowColor = sf.error.main
+                val frac = if (isOngoing(o, now)) {
+                    val total = java.time.Duration.between(o.start, o.end).seconds.coerceAtLeast(1).toFloat()
+                    (java.time.Duration.between(o.start, now).seconds / total).coerceIn(0f, 1f)
+                } else null
+                Row(
+                    Modifier.height(IntrinsicSize.Min).then(
+                        if (frac == null) Modifier else Modifier.drawWithContent {
+                            drawContent()
+                            val y = (size.height * frac).coerceIn(2.dp.toPx(), size.height - 2.dp.toPx())
+                            drawLine(nowColor, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 2.dp.toPx())
+                            drawCircle(nowColor, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(5.dp.toPx(), y))
+                        }
+                    )
+                ) {
                     Box(Modifier.width(4.dp).fillMaxHeight().background(tone.main.copy(alpha = alpha)))
                     Row(
                         Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp),

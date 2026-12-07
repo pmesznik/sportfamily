@@ -441,9 +441,10 @@ fun LessonList(
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         style = if (current) MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium,
                     )
+                    // TERAZ pod nazwą (nie obok): obok ściskał kolumnę i słowo łamało się w środku.
+                    if (current) ToneChip("TERAZ", sf.school, modifier = Modifier.padding(top = 2.dp))
                     badges(l).forEach { ToneChip(it, sf.important, modifier = Modifier.padding(top = 2.dp)) }
                 }
-                if (current) ToneChip("TERAZ", sf.school)
             }
         }
     }
