@@ -2,6 +2,8 @@ package pl.sportfamily.app.ui.components
 
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -399,6 +401,8 @@ fun LessonList(
     badges: (pl.sportfamily.app.domain.Lesson) -> List<String> = { emptyList() },
     /** Stuknięcie w lekcję (null = lista tylko do odczytu). */
     onLessonClick: ((pl.sportfamily.app.domain.Lesson) -> Unit)? = null,
+    /** Pozycja (góra i wysokość, w pikselach okna) wiersza trwającej lekcji; Dzisiaj rysuje w nim linię "teraz". */
+    onCurrentRow: ((top: Float, height: Float) -> Unit)? = null,
 ) {
     val sf = Sf.colors
     val state = nowMinute?.let { pl.sportfamily.app.domain.Lessons.state(lessons, it) }
@@ -422,6 +426,7 @@ fun LessonList(
                 Modifier
                     .fillMaxWidth()
                     .padding(vertical = 1.dp)
+                    .then(if (current && onCurrentRow != null) Modifier.onGloballyPositioned { onCurrentRow(it.positionInRoot().y, it.size.height.toFloat()) } else Modifier)
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (current) sf.school.container else Color.Transparent)
                     .then(if (onLessonClick != null) Modifier.clickable(onClickLabel = "Dodaj kartkówkę lub sprawdzian") { onLessonClick(l) }.heightIn(min = 40.dp) else Modifier)
@@ -441,9 +446,10 @@ fun LessonList(
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         style = if (current) MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.bodyMedium,
                     )
+                    // TERAZ pod nazwą (nie obok): obok ściskał kolumnę i słowo łamało się w środku.
+                    if (current) ToneChip("TERAZ", sf.school, modifier = Modifier.padding(top = 2.dp))
                     badges(l).forEach { ToneChip(it, sf.important, modifier = Modifier.padding(top = 2.dp)) }
                 }
-                if (current) ToneChip("TERAZ", sf.school)
             }
         }
     }
