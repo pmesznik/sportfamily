@@ -15,6 +15,7 @@ import pl.sportfamily.app.domain.PlanExport
 import pl.sportfamily.app.domain.PlanImport
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import pl.sportfamily.app.ui.theme.SchoolSettings
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
@@ -126,18 +127,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun onLibrusFetched(child: Child, previous: pl.sportfamily.app.librus.LibrusData?, fresh: pl.sportfamily.app.librus.LibrusData) = viewModelScope.launch {
         val today = LocalDate.now()
-        if ("terminarz" !in fresh.unavailable || "zadania domowe" !in fresh.unavailable) {
-            val key = "seen_${child.id}"
-            val seen = calPrefs.getStringSet(key, emptySet()).orEmpty()
-            // Dział niedostępny dla konta nic nie wnosi: jego wpisów nigdy nie było, więc nic nie zostanie usunięte.
-            val items = pl.sportfamily.app.librus.LibrusCalendar.items(fresh, today)
-            val newSeen = repo.syncLibrusCalendar(child.id, items, seen, today, "terminarz" !in fresh.unavailable, "zadania domowe" !in fresh.unavailable)
-            calPrefs.edit().putStringSet(key, newSeen).apply()
-        }
+        val auto = pl.sportfamily.app.librus.LibrusBackground.auto(getApplication<Application>())
+        pl.sportfamily.app.librus.LibrusSync.syncCalendar(getApplication<Application>(), repo, child.id, fresh, auto, today)
+        if (!auto) loadPendingCalendar()
         if (child.id !in planAutoOff.value && "plan lekcji" !in fresh.unavailable && fresh.timetable.isNotEmpty()) autoApplyPlan(child, fresh.timetable)
         val news = pl.sportfamily.app.librus.LibrusCalendar.newGrades(previous, fresh, today).map { child.name to it }
         if (news.isNotEmpty()) gradeNews.value = gradeNews.value + news
     }
+
+    /** Wpisy z Librusa czekające na zgodę (tryb "pytaj najpierw"). */
+    val pendingCalendar = MutableStateFlow<List<pl.sportfamily.app.librus.LibrusSync.Pending>>(emptyList())
+
+    fun loadPendingCalendar() = viewModelScope.launch {
+        val ctx = getApplication<Application>()
+        if (pl.sportfamily.app.librus.LibrusBackground.auto(ctx)) { pendingCalendar.value = emptyList(); return@launch }
+        val children = repo.data.first().children
+        pendingCalendar.value = withContext(Dispatchers.IO) { pl.sportfamily.app.librus.LibrusSync.pending(ctx, repo, children, LocalDate.now()) }
+    }
+
+    /** [add] = true: dodaje oczekujące wpisy do kalendarza; false: odrzuca je na stałe. */
+    fun resolvePendingCalendar(add: Boolean) = viewModelScope.launch {
+        val list = pendingCalendar.value
+        pendingCalendar.value = emptyList()
+        pl.sportfamily.app.librus.LibrusSync.resolve(getApplication<Application>(), repo, list, add, LocalDate.now())
+        if (add) message.value = "Dodano do kalendarza: ${list.size}."
+    }
+
+    fun dismissPendingCalendar() { pendingCalendar.value = emptyList() }
 
     private var autoChecked = false
     private val librusFmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")

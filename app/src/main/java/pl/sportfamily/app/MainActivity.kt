@@ -182,6 +182,34 @@ private fun App(vm: MainViewModel = viewModel()) {
     }
 
     LaunchedEffect(Unit) { vm.autoRefreshLibrus(d.children) }
+    // Po powrocie do aplikacji (też z powiadomienia) sprawdza, czy czekają nowości do dodania.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) vm.loadPendingCalendar() }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+    val pendingCal by vm.pendingCalendar.collectAsState()
+    if (pendingCal.isNotEmpty()) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = vm::dismissPendingCalendar,
+            title = { Text("Nowości z Librusa (${pendingCal.size})") },
+            text = {
+                Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                    pendingCal.take(12).forEach { Text("${it.child.name}: ${pl.sportfamily.app.librus.LibrusSync.describe(it.item)}") }
+                    if (pendingCal.size > 12) Text("i ${pendingCal.size - 12} więcej")
+                    Text("Dodać do kalendarza?")
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.resolvePendingCalendar(true) }) { Text("Dodaj") } },
+            dismissButton = {
+                androidx.compose.foundation.layout.Row {
+                    androidx.compose.material3.TextButton(onClick = vm::dismissPendingCalendar) { Text("Później") }
+                    androidx.compose.material3.TextButton(onClick = { vm.resolvePendingCalendar(false) }) { Text("Nie dodawaj") }
+                }
+            },
+        )
+    }
     val news by vm.gradeNews.collectAsState()
     if (news.isNotEmpty()) {
         androidx.compose.material3.AlertDialog(
