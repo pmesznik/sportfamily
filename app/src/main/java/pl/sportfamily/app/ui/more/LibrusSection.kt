@@ -44,6 +44,7 @@ fun LibrusSection(children: List<Child>, gate: PasswordGate, onOpenSchool: () ->
     var unlocked by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Button(onClick = onOpenSchool, modifier = Modifier.padding(top = 6.dp)) { Text("Otwórz panel Szkoła") }
+        LibrusBackgroundCard()
         if (!unlocked) {
             OutlinedButton(
                 onClick = { gate.run("Konta Librusa.") { unlocked = true } },
@@ -133,6 +134,36 @@ internal fun LibrusChildCard(child: Child, onChanged: () -> Unit = {}) {
         }
         error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+/** Sprawdzanie Librusa w tle: włącznik i wybór, czy nowości dodawać same, czy pytać. */
+@Composable
+private fun LibrusBackgroundCard() {
+    val context = LocalContext.current.applicationContext
+    var enabled by remember { mutableStateOf(pl.sportfamily.app.librus.LibrusBackground.enabled(context)) }
+    var auto by remember { mutableStateOf(pl.sportfamily.app.librus.LibrusBackground.auto(context)) }
+    SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("Sprawdzaj Librusa w tle")
+                Text(
+                    "Co ${pl.sportfamily.app.librus.LibrusBackground.EVERY_HOURS} godzin, także przy zamkniętej aplikacji (nie w nocy). Nowe sprawdziany, zadania, terminy i oceny pokażą się w powiadomieniu.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = enabled, onCheckedChange = { enabled = it; pl.sportfamily.app.librus.LibrusBackground.setEnabled(context, it) })
+        }
+        if (enabled) Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("Dodawaj do kalendarza same")
+                Text(
+                    if (auto) "Nowe wpisy trafiają do kalendarza bez pytania." else "Najpierw zapytam w aplikacji, czy dodać.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = auto, onCheckedChange = { auto = it; pl.sportfamily.app.librus.LibrusBackground.setAuto(context, it) })
         }
     }
 }

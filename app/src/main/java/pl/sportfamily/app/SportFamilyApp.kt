@@ -23,6 +23,7 @@ class SportFamilyApp : Application() {
         pl.sportfamily.app.ui.theme.SchoolSettings.load(this)
         appScope.launch { repository.ensureDefaults() }
         pl.sportfamily.app.notify.Notifier.createChannels(this)
+        pl.sportfamily.app.librus.LibrusBackground.schedule(this)
         pl.sportfamily.app.notify.ReminderSettings.load(this)
         pl.sportfamily.app.widget.WidgetSettings.load(this)
         pl.sportfamily.app.security.AppLock.load(this)

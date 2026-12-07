@@ -22,6 +22,7 @@ object Notifier {
     const val CH_TRAVEL = "travel"
     const val CH_EVENTS = "events"
     const val CH_PACKING = "packing"
+    const val CH_LIBRUS = "librus"
 
     const val EXTRA_EVENT = "open_event"
     const val EXTRA_DAY = "open_day"
@@ -36,6 +37,9 @@ object Notifier {
                 },
                 NotificationChannel(CH_EVENTS, "Zajęcia i terminy", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Zajęcia bez dojazdu, sprawdziany, wydarzenia całodniowe"
+                },
+                NotificationChannel(CH_LIBRUS, "Nowości z Librusa", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Nowe sprawdziany, zadania, terminy i oceny"
                 },
                 NotificationChannel(CH_PACKING, "Pakowanie", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Wieczorem: co spakować na jutro"
@@ -69,6 +73,35 @@ object Notifier {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
         runCatching { NotificationManagerCompat.from(context).notify(1, b.build()) }
+    }
+
+    /** Powiadomienie o nowościach z Librusa dla jednego dziecka. Dotknięcie otwiera aplikację (tam jest pytanie o dodanie). */
+    fun showLibrus(context: Context, child: pl.sportfamily.app.data.Child, entries: List<String>, grades: List<String>, added: Boolean) {
+        if (!canNotify(context)) return
+        val lines = entries + grades.map { "Ocena, $it" }
+        val title = "Librus, ${child.name}: " + when (lines.size) { 1 -> "1 nowość"; in 2..4 -> "${lines.size} nowości"; else -> "${lines.size} nowości" }
+        val sub = when {
+            entries.isEmpty() -> ""
+            added -> "Dodano do kalendarza."
+            else -> "Otwórz aplikację, żeby dodać do kalendarza."
+        }
+        val open = PendingIntent.getActivity(
+            context, 7000 + child.id.toInt(),
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val style = NotificationCompat.InboxStyle().also { s -> lines.take(7).forEach(s::addLine); if (lines.size > 7) s.addLine("i ${lines.size - 7} więcej") ; if (sub.isNotEmpty()) s.setSummaryText(sub) }
+        val b = NotificationCompat.Builder(context, CH_LIBRUS)
+            .setSmallIcon(R.drawable.ic_notif_termin)
+            .setColor(0xFFFF6A1F.toInt())
+            .setContentTitle(title)
+            .setContentText(lines.first() + if (lines.size > 1) " i ${lines.size - 1} więcej" else "")
+            .setSubText(sub.ifEmpty { null })
+            .setStyle(style)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_EVENT)
+        runCatching { NotificationManagerCompat.from(context).notify(7000 + child.id.toInt(), b.build()) }
     }
 
     fun show(context: Context, r: Reminder) {
