@@ -45,9 +45,16 @@ object SchoolTasks {
         dayOccurrences.filter { o ->
             isTask(o.event) && o.date == day &&
                 (childIds.isEmpty() || o.children.isEmpty() || o.children.any { it.id in childIds }) &&
-                (subjectOf(o.event.title).equals(lesson.subject.trim(), ignoreCase = true) ||
-                    (!o.allDay && o.event.startMinute == lesson.startMinute))
+                matchesLesson(o, lesson)
         }
+
+    /**
+     * Wpis z przedmiotem w tytule ("Kartkówka: Matematyka") dopasowujemy tylko po przedmiocie, żeby godzina
+     * z Librusa nie przypięła go do lekcji innego przedmiotu. Wpis ręczny (tytuł bez dwukropka) wiąże godzina rozpoczęcia.
+     */
+    private fun matchesLesson(o: Occurrence, lesson: Lesson): Boolean =
+        if (':' in o.event.title) subjectOf(o.event.title).equals(lesson.subject.trim(), ignoreCase = true)
+        else !o.allDay && o.event.startMinute == lesson.startMinute
 
     private fun subjectOf(title: String) = title.substringAfter(':', title).trim()
 }
