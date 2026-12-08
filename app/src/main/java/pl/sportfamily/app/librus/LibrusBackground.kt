@@ -22,7 +22,10 @@ import pl.sportfamily.app.notify.Notifier
 object LibrusBackground {
     private const val PREFS = "librus_bg"
     private const val WORK = "librus_bg_check"
-    const val EVERY_HOURS = 6L
+    const val EVERY_HOURS = 1L
+
+    /** Od 6:00 do 16:00 co godzinę, od 16:00 do 6:00 co 3 godziny (czas lokalny). Zadanie budzi się co godzinę i pomija zbędne pobrania. */
+    fun minGapMinutes(hour: Int): Long = if (hour in 6..15) 55L else 175L
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -46,7 +49,7 @@ object LibrusBackground {
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setInitialDelay(1, TimeUnit.HOURS)
             .build()
-        wm.enqueueUniquePeriodicWork(WORK, if (replace) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP, req)
+        wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
     }
 }
 
@@ -141,9 +144,7 @@ class LibrusWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         val c = applicationContext
         if (!LibrusBackground.enabled(c)) return Result.success()
-        // Noc bez pobierania i bez powiadomień.
-        val hour = LocalDateTime.now().hour
-        if (hour < 7 || hour >= 22) return Result.success()
+        val gap = LibrusBackground.minGapMinutes(LocalDateTime.now().hour)
         val repo = (c as SportFamilyApp).repository
         val auto = LibrusBackground.auto(c)
         val calPrefs = c.getSharedPreferences("librus_calendar", Context.MODE_PRIVATE)
@@ -152,7 +153,7 @@ class LibrusWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             val account = LibrusStore.load(c, child.id) ?: continue
             val last = runCatching { LocalDateTime.parse(account.fetchedAt, fmt) }.getOrNull()
             // Aplikacja właśnie sama pobrała dane: nie męczymy Librusa drugi raz.
-            if (last != null && java.time.Duration.between(last, LocalDateTime.now()).toMinutes() < 180) continue
+            if (last != null && java.time.Duration.between(last, LocalDateTime.now()).toMinutes() < gap) continue
             calPrefs.edit().putLong("try_${child.id}", System.currentTimeMillis()).apply()
             try {
                 val data = LibrusClient.fetch(account.login, account.password)

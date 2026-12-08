@@ -149,7 +149,7 @@ private fun LibrusBackgroundCard() {
             Column(Modifier.weight(1f)) {
                 Text("Sprawdzaj Librusa w tle")
                 Text(
-                    "Co ${pl.sportfamily.app.librus.LibrusBackground.EVERY_HOURS} godzin, także przy zamkniętej aplikacji (nie w nocy). Nowe sprawdziany, zadania, terminy i oceny pokażą się w powiadomieniu.",
+                    "Co godzinę od 6:00 do 16:00, a od 16:00 do 6:00 co 3 godziny, także przy zamkniętej aplikacji. Nowe sprawdziany, zadania, terminy i oceny pokażą się w powiadomieniu.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
