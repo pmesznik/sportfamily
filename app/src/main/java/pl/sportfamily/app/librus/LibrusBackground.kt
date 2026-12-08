@@ -151,6 +151,8 @@ class LibrusWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 // Błędne hasło lub zmiana w Librusie: bez powiadomień, spróbujemy przy następnym przebiegu.
             }
         }
+        // Widżety na ekranie głównym od razu pokazują świeże odwołania, zastępstwa i terminy.
+        pl.sportfamily.app.notify.ReminderScheduler.requestRefresh(c)
         return if (retry && runAttemptCount < 2) Result.retry() else Result.success()
     }
 }

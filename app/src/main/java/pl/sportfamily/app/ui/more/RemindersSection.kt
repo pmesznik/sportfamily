@@ -117,7 +117,7 @@ fun RemindersSection(persons: List<Person>) {
     Text("Widżet", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
     SfCard(Modifier.fillMaxWidth()) {
         Text(
-            "Na ekranie głównym: najbliższe zajęcia, godzina wyjazdu, kto wiezie i plan dnia. Gdy dziś już nic, pokazuje jutro.",
+            "Na ekranie głównym: najbliższe zajęcia, godzina wyjazdu, kto wiezie, plan dnia i zmiany z Librusa. Dostępne jest 9 widżetów: wybierz poniżej albo z listy widżetów telefonu.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         val alpha by pl.sportfamily.app.widget.WidgetSettings.alpha.collectAsState()
@@ -135,6 +135,22 @@ fun RemindersSection(persons: List<Person>) {
                 onClick = { awm.requestPinAppWidget(ComponentName(context, TodayWidgetReceiver::class.java), null, null) },
                 shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp),
             ) { SfIcon(AppIcons.widzet, null); Text("  Dodaj widżet na ekran główny") }
+            Text("Więcej widżetów:", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+            listOf(
+                "Teraz (2×2)" to pl.sportfamily.app.widget.NowWidgetReceiver::class.java,
+                "Oś dnia z alarmem (4×2)" to pl.sportfamily.app.widget.TimelineWidgetReceiver::class.java,
+                "Wszystko naraz (4×4)" to pl.sportfamily.app.widget.BentoWidgetReceiver::class.java,
+                "Tydzień (4×4)" to pl.sportfamily.app.widget.WeekWidgetReceiver::class.java,
+                "Pigułka zmian (4×1)" to pl.sportfamily.app.widget.PillWidgetReceiver::class.java,
+                "Kartkówki i zadania (4×2)" to pl.sportfamily.app.widget.TasksWidgetReceiver::class.java,
+                "Szkoła: frekwencja i oceny (4×2)" to pl.sportfamily.app.widget.SchoolWidgetReceiver::class.java,
+                "Kto wiezie (4×2)" to pl.sportfamily.app.widget.DriveWidgetReceiver::class.java,
+            ).forEach { (label, cls) ->
+                OutlinedButton(
+                    onClick = { awm.requestPinAppWidget(ComponentName(context, cls), null, null) },
+                    shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(top = 6.dp).heightIn(min = 44.dp),
+                ) { Text(label) }
+            }
         } else {
             Text("Przytrzymaj palec na ekranie głównym, wybierz Widżety i znajdź Sharetime.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
         }

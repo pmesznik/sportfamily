@@ -4,4 +4,12 @@
     <!-- Podpis pod logo w aplikacji. -->
     <string name="app_tagline">Kalendarz rodzinny</string>
     <string name="widget_description">Najbliższe zajęcia, godzina wyjazdu i plan dnia</string>
+    <string name="widget_now_description">Co trwa teraz i co dalej, z odliczaniem</string>
+    <string name="widget_timeline_description">Plan dnia na osi czasu z alarmem odwołań i zastępstw na górze</string>
+    <string name="widget_bento_description">Teraz, kartkówki i zadania, plan dnia i jutro w jednym widżecie</string>
+    <string name="widget_week_description">Najbliższe 7 dni i terminy poza szkołą</string>
+    <string name="widget_pill_description">Wąski pasek: odwołanie, zastępstwo albo następne zajęcia</string>
+    <string name="widget_tasks_description">Sprawdziany, kartkówki i prace domowe z Librusa na 14 dni</string>
+    <string name="widget_school_description">Frekwencja i liczba nowych ocen (bez treści ocen)</string>
+    <string name="widget_drive_description">Kto zawozi i odbiera dziś i jutro; ostrzega, gdy nikt</string>
 </resources>
