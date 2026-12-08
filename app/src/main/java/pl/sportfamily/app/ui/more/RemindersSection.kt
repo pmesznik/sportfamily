@@ -117,7 +117,7 @@ fun RemindersSection(persons: List<Person>) {
     Text("Widżet", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
     SfCard(Modifier.fillMaxWidth()) {
         Text(
-            "Na ekranie głównym: najbliższe zajęcia, godzina wyjazdu, kto wiezie, plan dnia i zmiany z Librusa. Dostępnych jest 10 widżetów: wybierz poniżej albo z listy widżetów telefonu.",
+            "Na ekranie głównym: najbliższe zajęcia, godzina wyjazdu, kto wiezie, plan dnia i zmiany z Librusa. Dostępne jest 9 widżetów: wybierz poniżej albo z listy widżetów telefonu.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         val alpha by pl.sportfamily.app.widget.WidgetSettings.alpha.collectAsState()
@@ -145,7 +145,6 @@ fun RemindersSection(persons: List<Person>) {
                 "Kartkówki i zadania (4×2)" to pl.sportfamily.app.widget.TasksWidgetReceiver::class.java,
                 "Szkoła: frekwencja i oceny (4×2)" to pl.sportfamily.app.widget.SchoolWidgetReceiver::class.java,
                 "Kto wiezie (4×2)" to pl.sportfamily.app.widget.DriveWidgetReceiver::class.java,
-                "Pod ręką: wszystko ważne (4×4)" to pl.sportfamily.app.widget.HandyWidgetReceiver::class.java,
             ).forEach { (label, cls) ->
                 OutlinedButton(
                     onClick = { awm.requestPinAppWidget(ComponentName(context, cls), null, null) },
