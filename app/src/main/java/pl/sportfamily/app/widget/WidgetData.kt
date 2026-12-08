@@ -55,7 +55,7 @@ internal object WidgetData {
                 val d = runCatching { LocalDate.parse(chg.date) }.getOrNull() ?: continue
                 if (d != today && d != tomorrow) continue
                 val label = if (chg.kind == pl.sportfamily.app.librus.LibrusLessonChange.CANCELLED) "Odwołane" else "Zastępstwo"
-                val text = "$label: ${chg.number}. ${chg.subject}, ${if (d == today) "dziś" else "jutro"}" + if (many) " (${ch.name})" else ""
+                val text = "$label: ${chg.number}.${if (chg.subject.isNotBlank()) " ${chg.subject}" else ""}, ${if (d == today) "dziś" else "jutro"}" + if (many) " (${ch.name})" else ""
                 if (seen.add(text)) alerts += WAlert(d, text)
             }
         }
@@ -96,7 +96,7 @@ internal object Widgets {
     }
 
     suspend fun refreshAll(context: Context) {
-        WidgetTicks.value = System.currentTimeMillis()
+        WidgetTicks.value.value = System.currentTimeMillis()
         runCatching { TodayWidget.refresh(context) }
         all().forEach { runCatching { it.updateAll(context) } }
     }
