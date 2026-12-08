@@ -84,7 +84,7 @@ internal object WidgetTicks {
 
 internal object Widgets {
     private fun all(): List<GlanceAppWidget> = listOf(
-        NowWidget(), TimelineWidget(), BentoWidget(), WeekWidget(), PillWidget(), TasksWidget(), SchoolWidget(), DriveWidget(),
+        NowWidget(), TimelineWidget(), BentoWidget(), WeekWidget(), PillWidget(), TasksWidget(), SchoolWidget(), DriveWidget(), HandyWidget(),
     )
 
     /** Pozostałe widżety (nowe) są na ekranie głównym: wtedy planowanie tyka co minutę. */

@@ -6,6 +6,7 @@
     <string name="widget_description">Najbliższe zajęcia, godzina wyjazdu i plan dnia</string>
     <string name="widget_now_description">Co trwa teraz i co dalej, z odliczaniem</string>
     <string name="widget_timeline_description">Plan dnia na osi czasu z alarmem odwołań i zastępstw na górze</string>
+    <string name="widget_handy_description">Najważniejsze w jednym miejscu: zmiany, następne zajęcia, kartkówki, kto wiezie i szkoła</string>
     <string name="widget_bento_description">Teraz, kartkówki i zadania, plan dnia i jutro w jednym widżecie</string>
     <string name="widget_week_description">Najbliższe 7 dni i terminy poza szkołą</string>
     <string name="widget_pill_description">Wąski pasek: odwołanie, zastępstwo albo następne zajęcia</string>

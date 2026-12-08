@@ -408,3 +408,66 @@ internal class DriveWidget : SfWidget() {
 }
 
 internal class DriveWidgetReceiver : SfReceiver() { override val glanceAppWidget: GlanceAppWidget = DriveWidget() }
+
+// ---------- 9. Pod ręką 4x4: wszystko najważniejsze w jednym widżecie ----------
+
+internal class HandyWidget : SfWidget() {
+    @Composable
+    override fun Body(context: Context, s: WSnapshot) = Shell(context) {
+        AlertBar(context, s.alerts)
+        val plan = WidgetPlan.plan(s.items, s.now)
+        val line = plan.lines.firstOrNull()
+        Row(GlanceModifier.fillMaxWidth()) {
+            Column(GlanceModifier.defaultWeight().background(Card).cornerRadius(14.dp).padding(8.dp)) {
+                if (line == null) { T(dayLabel(s.day, s.today), 11, Accent, bold = true); T("Nic w planie", 14, Fg, bold = true) }
+                else {
+                    T("${line.label} · ${line.countdown}", 11, Accent, bold = true, lines = 2)
+                    T(line.title, 14, Fg, bold = true, lines = 2)
+                }
+            }
+            Spacer(GlanceModifier.width(6.dp))
+            Column(GlanceModifier.defaultWeight().background(Card).cornerRadius(14.dp).padding(8.dp)) {
+                T("Kartkówki i zadania", 11, Accent, bold = true)
+                T(if (s.tasks.isEmpty()) "brak" else "${s.tasks.size}", 20, Fg, bold = true)
+                s.tasks.firstOrNull()?.let { T("${dayTag(it.date, s.today)}: ${it.event.title}", 10, Muted, lines = 1) }
+            }
+        }
+        Spacer(GlanceModifier.height(6.dp))
+        val trip = s.upcoming.firstOrNull { (it.date == s.today || it.date == s.today.plusDays(1)) && it.needsTransport && it.end.isAfter(s.now) }
+        Row(GlanceModifier.fillMaxWidth()) {
+            Column(GlanceModifier.defaultWeight().background(Card).cornerRadius(14.dp).padding(8.dp)) {
+                T("Kto wiezie", 11, Accent, bold = true)
+                if (trip == null) T("brak kursów", 13, Muted)
+                else {
+                    T("${dayTag(trip.date, s.today).cap()} ${(trip.departure ?: trip.start).hm()} ${trip.event.title}", 12, Fg, bold = true, lines = 1)
+                    val who = when {
+                        trip.needsDropOff && trip.dropOff == null && trip.start.isAfter(s.now) -> "zawozi: nikt!"
+                        trip.needsDropOff && trip.start.isAfter(s.now) -> "zawozi: " + trip.dropOff!!.name
+                        trip.needsPickUp -> "odbiera: " + (trip.pickUp?.name ?: "nikt!")
+                        else -> ""
+                    }
+                    if (who.isNotBlank()) T(who, 11, if (who.endsWith("!")) Warn else Muted, bold = who.endsWith("!"))
+                }
+            }
+            Spacer(GlanceModifier.width(6.dp))
+            Column(GlanceModifier.defaultWeight().background(Card).cornerRadius(14.dp).padding(8.dp)) {
+                T("Szkoła", 11, Accent, bold = true)
+                if (s.kids.isEmpty()) T("brak Librusa", 13, Muted)
+                else s.kids.take(2).forEach { k ->
+                    T(k.name + ": " + (k.attendancePct?.let { "$it%" } ?: "–") + if (k.newGrades > 0) " · +${k.newGrades}" else "", 12, if (k.unexcused > 0) Warn else Fg, bold = k.unexcused > 0, lines = 1)
+                }
+            }
+        }
+        Spacer(GlanceModifier.height(6.dp))
+        T(dayLabel(s.day, s.today), 12, Muted, bold = true)
+        val rows = ((LocalSize.current.height.value - 250f - if (s.alerts.isEmpty()) 0f else 28f) / 22f).toInt().coerceIn(0, 8)
+        s.items.filter { it !== line?.occ }.take(rows).forEach { TimeRow(context, it, s.now) }
+        val tomorrow = s.forDay(s.day.plusDays(1)).filter { !ReminderPlanner.isLessons(it) }.firstOrNull()
+        if (tomorrow != null) {
+            Spacer(GlanceModifier.defaultWeight().height(2.dp))
+            T("Jutro: ${if (tomorrow.allDay) "" else tomorrow.start.hm() + " "}${tomorrow.event.title}", 12, Muted, lines = 1)
+        }
+    }
+}
+
+internal class HandyWidgetReceiver : SfReceiver() { override val glanceAppWidget: GlanceAppWidget = HandyWidget() }
