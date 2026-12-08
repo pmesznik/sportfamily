@@ -134,7 +134,7 @@ private fun kidColor(o: Occurrence): GlanceColor = o.attendees.firstOrNull()?.le
 
 /** Wiersz osi dnia: godzina, pasek w kolorze dziecka, ikona i tytuł; z wyjazdem, gdy jeszcze przed nim. */
 @Composable
-private fun TimeRow(context: Context, o: Occurrence, now: LocalDateTime, label: String? = null, labelWidth: Int = 44) {
+private fun TimeRow(context: Context, o: Occurrence, now: LocalDateTime, label: String? = null, labelWidth: Int = 44, wide: Boolean = LocalSize.current.width >= 300.dp) {
     Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp).clickable(actionStartActivity(open(context, o))), verticalAlignment = Alignment.CenterVertically) {
         T(label ?: if (o.allDay) "cały" else o.start.hm(), 12, Muted, bold = true, modifier = GlanceModifier.width(labelWidth.dp))
         Box(GlanceModifier.width(4.dp).height(16.dp).cornerRadius(2.dp).background(kidColor(o))) {}
@@ -142,7 +142,9 @@ private fun TimeRow(context: Context, o: Occurrence, now: LocalDateTime, label: 
         WIcon(o, 14.dp)
         Spacer(GlanceModifier.width(5.dp))
         val dep = o.departure
-        T(o.event.title, 13, Fg, modifier = GlanceModifier.defaultWeight())
+        T(o.event.title, 13, Fg, modifier = if (wide && o.event.placeName.isBlank()) GlanceModifier.defaultWeight() else GlanceModifier)
+        // Przy szerszym widżecie dochodzi miejsce zajęć.
+        if (wide && o.event.placeName.isNotBlank()) T("  " + o.event.placeName, 11, Muted, modifier = GlanceModifier.defaultWeight())
         if (dep != null && dep.isAfter(now)) T("  wyjazd ${dep.hm()}", 11, Accent)
     }
 }
@@ -174,7 +176,19 @@ internal class NowWidget : SfWidget() {
             T(line?.title ?: o!!.event.title, 17, Fg, bold = true, lines = 2)
             val sub = if (line?.isLesson == true) "" else o?.let { subText(it, s.now, compact = true) }.orEmpty()
             if (sub.isNotBlank()) T(sub, 12, if (sub.endsWith("!")) Warn else Muted, bold = sub.endsWith("!"), lines = 2)
-            s.alerts.firstOrNull()?.let { Spacer(GlanceModifier.defaultWeight().height(2.dp)); T(it.text, 11, Warn, bold = true, lines = 2) }
+            val tall = LocalSize.current.height >= 170.dp
+            // Im wyższy widżet, tym więcej: druga pozycja z odliczaniem, kolejne zajęcia i wszystkie alarmy.
+            if (tall) {
+                plan.lines.getOrNull(1)?.let { n -> Spacer(GlanceModifier.height(4.dp)); T("${n.label}: ${n.title} · ${n.countdown}", 12, Muted, lines = 2) }
+                val rows = ((LocalSize.current.height.value - 150f) / 22f).toInt().coerceIn(0, 6)
+                if (rows > 0) {
+                    Spacer(GlanceModifier.height(4.dp))
+                    s.items.filter { it !== line?.occ && it !== plan.lines.getOrNull(1)?.occ }.take(rows).forEach { TimeRow(context, it, s.now, wide = false) }
+                }
+            }
+            val shown = if (tall) s.alerts.take(3) else s.alerts.take(1)
+            if (shown.isNotEmpty()) Spacer(GlanceModifier.defaultWeight().height(2.dp))
+            shown.forEach { T(it.text, 11, Warn, bold = true, lines = 2) }
         }
     }
 }
@@ -223,7 +237,7 @@ internal class BentoWidget : SfWidget() {
         }
         Spacer(GlanceModifier.height(6.dp))
         T(dayLabel(s.day, s.today), 12, Muted, bold = true)
-        val rows = ((LocalSize.current.height.value - 190f - if (s.alerts.isEmpty()) 0f else 28f) / 22f).toInt().coerceIn(1, 6)
+        val rows = ((LocalSize.current.height.value - 190f - if (s.alerts.isEmpty()) 0f else 28f) / 22f).toInt().coerceIn(0, 10)
         s.items.filter { it !== line?.occ }.take(rows).forEach { TimeRow(context, it, s.now) }
         // Jutro: pierwsza pozycja, gdy pokazujemy dziś.
         val tomorrow = s.forDay(s.day.plusDays(1)).filter { !ReminderPlanner.isLessons(it) }.firstOrNull()
@@ -274,27 +288,37 @@ internal class PillWidget : SfWidget() {
     override fun Body(context: Context, s: WSnapshot) {
         val alert = s.alerts.firstOrNull()
         val next = s.upcoming.firstOrNull { !ReminderPlanner.isLessons(it) && !it.allDay && it.end.isAfter(s.now) }
-        Row(
-            GlanceModifier.fillMaxSize().background(if (alert != null) Card else Bg).cornerRadius(28.dp).padding(horizontal = 14.dp, vertical = 6.dp)
+        val tall = LocalSize.current.height >= 90.dp
+        Column(
+            GlanceModifier.fillMaxSize().background(if (alert != null) Card else Bg).cornerRadius(if (tall) 22.dp else 28.dp).padding(horizontal = 14.dp, vertical = 6.dp)
                 .clickable(actionStartActivity(open(context, if (alert == null) next else null))),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (alert != null) {
-                T("Zmiana", 12, Accent, bold = true)
-                Spacer(GlanceModifier.width(8.dp))
-                T(alert.text, 13, Warn, bold = true, modifier = GlanceModifier.defaultWeight())
-                if (s.alerts.size > 1) T("  +${s.alerts.size - 1}", 12, Muted, bold = true)
-            } else if (next != null) {
-                val running = !next.start.isAfter(s.now)
-                T(if (running) "Teraz" else "Następne", 12, Accent, bold = true)
-                Spacer(GlanceModifier.width(8.dp))
-                T(
-                    (if (running) "" else next.start.hm() + " ") + next.event.title,
-                    13, Fg, bold = true, modifier = GlanceModifier.defaultWeight(),
-                )
-                T(if (running) "do ${next.end.hm()}" else "za ${WidgetPlan.span(s.now, next.start)}", 12, Muted)
-            } else {
-                T("Sharetime · brak zmian i zajęć", 13, Muted)
+            if (tall) {
+                // Wysoka pigułka: wszystkie zmiany pod sobą i następne zajęcia na dole.
+                val rows = ((LocalSize.current.height.value - 40f) / 20f).toInt().coerceIn(1, 8)
+                s.alerts.take(rows).forEach { T(it.text, 13, Warn, bold = true) }
+                if (next != null && s.alerts.size < rows) {
+                    val running = !next.start.isAfter(s.now)
+                    T((if (running) "Teraz: " else "Następne: ") + (if (running) "" else next.start.hm() + " ") + next.event.title + " · " + (if (running) "do ${next.end.hm()}" else "za ${WidgetPlan.span(s.now, next.start)}"), 13, Fg, bold = true)
+                } else if (alert == null) T("Sharetime · brak zmian i zajęć", 13, Muted)
+                return@Column
+            }
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (alert != null) {
+                    T("Zmiana", 12, Accent, bold = true)
+                    Spacer(GlanceModifier.width(8.dp))
+                    T(alert.text, 13, Warn, bold = true, modifier = GlanceModifier.defaultWeight())
+                    if (s.alerts.size > 1) T("  +${s.alerts.size - 1}", 12, Muted, bold = true)
+                } else if (next != null) {
+                    val running = !next.start.isAfter(s.now)
+                    T(if (running) "Teraz" else "Następne", 12, Accent, bold = true)
+                    Spacer(GlanceModifier.width(8.dp))
+                    T((if (running) "" else next.start.hm() + " ") + next.event.title, 13, Fg, bold = true, modifier = GlanceModifier.defaultWeight())
+                    T(if (running) "do ${next.end.hm()}" else "za ${WidgetPlan.span(s.now, next.start)}", 12, Muted)
+                } else {
+                    T("Sharetime · brak zmian i zajęć", 13, Muted)
+                }
             }
         }
     }
