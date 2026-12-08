@@ -22,7 +22,10 @@ import pl.sportfamily.app.notify.Notifier
 object LibrusBackground {
     private const val PREFS = "librus_bg"
     private const val WORK = "librus_bg_check"
-    const val EVERY_HOURS = 6L
+    const val EVERY_HOURS = 1L
+
+    /** Od 6:00 do 16:00 co godzinę, od 16:00 do 6:00 co 3 godziny (czas lokalny). Zadanie budzi się co godzinę i pomija zbędne pobrania. */
+    fun minGapMinutes(hour: Int): Long = if (hour in 6..15) 55L else 175L
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -46,7 +49,7 @@ object LibrusBackground {
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setInitialDelay(1, TimeUnit.HOURS)
             .build()
-        wm.enqueueUniquePeriodicWork(WORK, if (replace) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP, req)
+        wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
     }
 }
 
@@ -104,6 +107,30 @@ object LibrusSync {
         }
     }
 
+    /**
+     * Plan lekcji w tle: to samo co [pl.sportfamily.app.ui.MainViewModel] po ręcznym pobraniu. Pierwszy plan dziecka wchodzi od razu,
+     * dalsze zmiany po zobaczeniu w dwóch pobraniach z różnych tygodni. Zwraca true, gdy plan został zmieniony.
+     */
+    suspend fun applyPlanInBackground(c: Context, repo: Repository, child: Child, fresh: LibrusData): Boolean {
+        val auto = c.getSharedPreferences("librus_plan_auto", Context.MODE_PRIVATE)
+        if (auto.getBoolean("off_${child.id}", false) || "plan lekcji" in fresh.unavailable || fresh.timetable.isEmpty()) return false
+        val d = repo.data.first()
+        val (from, until) = LibrusTimetable.period(LocalDate.now())
+        val result = LibrusTimetable.merge(fresh.timetable, d.events, d.eventChildren, child.id, from, until)
+        val key = "pending_${child.id}"
+        val kids = d.eventChildren.filter { it.childId == child.id }.map { it.eventId }.toSet()
+        val first = d.events.none { it.importTag == LibrusTimetable.TAG && it.id in kids && (it.repeatUntilDay ?: Long.MAX_VALUE) >= from.toEpochDay() }
+        val step = LibrusTimetable.autoStep(
+            result, LibrusTimetable.signature(fresh.timetable), auto.getString(key, null), System.currentTimeMillis(),
+            week = LibrusTimetable.weekToFetch(LocalDate.now()).toString(), immediate = first,
+        )
+        auto.edit().apply { if (step.pending == null) remove(key) else putString(key, step.pending) }.apply()
+        if (!step.apply) return false
+        val undo = repo.applyLessons(result.save)
+        c.getSharedPreferences("librus_plan_undo", Context.MODE_PRIVATE).edit().putString("${child.id}", undo.toJson()).apply()
+        return true
+    }
+
     fun describe(item: LibrusCalendar.Item): String {
         val day = LocalDate.ofEpochDay(item.event.startDay).format(DateTimeFormatter.ofPattern("d.MM"))
         return "${item.event.title} ($day)"
@@ -117,9 +144,7 @@ class LibrusWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         val c = applicationContext
         if (!LibrusBackground.enabled(c)) return Result.success()
-        // Noc bez pobierania i bez powiadomień.
-        val hour = LocalDateTime.now().hour
-        if (hour < 7 || hour >= 22) return Result.success()
+        val gap = LibrusBackground.minGapMinutes(LocalDateTime.now().hour)
         val repo = (c as SportFamilyApp).repository
         val auto = LibrusBackground.auto(c)
         val calPrefs = c.getSharedPreferences("librus_calendar", Context.MODE_PRIVATE)
@@ -128,13 +153,14 @@ class LibrusWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             val account = LibrusStore.load(c, child.id) ?: continue
             val last = runCatching { LocalDateTime.parse(account.fetchedAt, fmt) }.getOrNull()
             // Aplikacja właśnie sama pobrała dane: nie męczymy Librusa drugi raz.
-            if (last != null && java.time.Duration.between(last, LocalDateTime.now()).toMinutes() < 180) continue
+            if (last != null && java.time.Duration.between(last, LocalDateTime.now()).toMinutes() < gap) continue
             calPrefs.edit().putLong("try_${child.id}", System.currentTimeMillis()).apply()
             try {
                 val data = LibrusClient.fetch(account.login, account.password)
                 LibrusStore.save(c, child.id, LibrusAccount(account.login, account.password, LocalDateTime.now().format(fmt), data))
                 val today = LocalDate.now()
                 val items = LibrusSync.syncCalendar(c, repo, child.id, data, auto, today)
+                runCatching { LibrusSync.applyPlanInBackground(c, repo, child, data) }
                 val grades = LibrusCalendar.newGrades(account.data, data, today)
                 // Pending przy trybie "pytaj" wraca przy każdym pobraniu, więc powiadamiamy tylko o tym, czego jeszcze nie pokazaliśmy.
                 val notified = calPrefs.getStringSet("notified_${child.id}", emptySet()).orEmpty()
@@ -151,6 +177,8 @@ class LibrusWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 // Błędne hasło lub zmiana w Librusie: bez powiadomień, spróbujemy przy następnym przebiegu.
             }
         }
+        // Widżety na ekranie głównym od razu pokazują świeże odwołania, zastępstwa i terminy.
+        pl.sportfamily.app.notify.ReminderScheduler.requestRefresh(c)
         return if (retry && runAttemptCount < 2) Result.retry() else Result.success()
     }
 }

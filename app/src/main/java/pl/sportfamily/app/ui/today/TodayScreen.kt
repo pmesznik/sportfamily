@@ -162,6 +162,14 @@ fun TodayScreen(
             ToneChip(text, Sf.colors.school, AppIcons.dzienWolny, Modifier.padding(bottom = 10.dp))
         }
 
+        // Wyjście ze szkoły: kto ma dziś bez których lekcji (dzieci z tym samym zestawem razem).
+        val lostToday = Planner.lessonsLost(data, today).entries.groupBy({ it.value }, { it.key.name })
+        lostToday.entries.forEach { (numbers, names) ->
+            item(key = "lost_${numbers.joinToString(",")}") {
+                ToneChip(names.joinToString(", ") + ": bez lekcji " + Planner.numbersLabel(numbers), Sf.colors.school, AppIcons.dzienWolny, Modifier.padding(bottom = 10.dp))
+            }
+        }
+
         conflicts.take(2).forEach { c -> item(key = "c_${c.kind}_${c.a.key}_${c.b?.key}") { ConflictBanner(c, today) { onOpen(c.a) }; VSpace(8.dp) } }
 
         if (next != null) {

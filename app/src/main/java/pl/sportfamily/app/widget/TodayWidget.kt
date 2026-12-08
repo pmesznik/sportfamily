@@ -109,13 +109,13 @@ class TodayWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 // Kolory marki: granat i pomarańcz, osobno dla jasnego i ciemnego motywu.
-private data class Pal(val bg: GlanceColor, val card: GlanceColor, val fg: GlanceColor, val muted: GlanceColor, val accent: GlanceColor, val warn: GlanceColor, val logo: Int)
+internal data class Pal(val bg: GlanceColor, val card: GlanceColor, val fg: GlanceColor, val muted: GlanceColor, val accent: GlanceColor, val warn: GlanceColor, val logo: Int)
 
 private object Light { val bg = Color(0xFFF7F4EF); val card = Color(0xFFFFFFFF); val fg = Color(0xFF141B3D); val muted = Color(0xFF5B6280); val accent = Color(0xFFC2410C); val warn = Color(0xFFB3261E) }
 private object Dark { val bg = Color(0xFF141B3D); val card = Color(0xFF1E2650); val fg = Color(0xFFF3F1EC); val muted = Color(0xFFB9BCCF); val accent = Color(0xFFFF7A35); val warn = Color(0xFFFFB4AB) }
 
 /** Motyw widżetu taki jak w aplikacji: systemowy (dzień/noc telefonu), zawsze jasny albo zawsze ciemny. */
-private fun palette(mode: ThemeMode, alpha: Float = 1f): Pal = when (mode) {
+internal fun palette(mode: ThemeMode, alpha: Float = 1f): Pal = when (mode) {
     ThemeMode.LIGHT -> Pal(GlanceColor(Light.bg.copy(alpha = alpha)), GlanceColor(Light.card.copy(alpha = cardAlpha(alpha))), GlanceColor(Light.fg), GlanceColor(Light.muted), GlanceColor(Light.accent), GlanceColor(Light.warn), R.drawable.logo_symbol)
     ThemeMode.DARK -> Pal(GlanceColor(Dark.bg.copy(alpha = alpha)), GlanceColor(Dark.card.copy(alpha = cardAlpha(alpha))), GlanceColor(Dark.fg), GlanceColor(Dark.muted), GlanceColor(Dark.accent), GlanceColor(Dark.warn), R.drawable.logo_symbol_dark)
     ThemeMode.SYSTEM -> Pal(
@@ -128,15 +128,15 @@ private fun palette(mode: ThemeMode, alpha: Float = 1f): Pal = when (mode) {
 /** Karta z najbliższymi zajęciami zostaje trochę mniej przezroczysta, żeby tekst był czytelny. */
 private fun cardAlpha(a: Float) = (a + 0.25f).coerceAtMost(1f)
 
-private val LocalPal = androidx.compose.runtime.staticCompositionLocalOf { palette(ThemeMode.SYSTEM) }
-private val Bg: GlanceColor @Composable get() = LocalPal.current.bg
-private val Card: GlanceColor @Composable get() = LocalPal.current.card
-private val Fg: GlanceColor @Composable get() = LocalPal.current.fg
-private val Muted: GlanceColor @Composable get() = LocalPal.current.muted
-private val Accent: GlanceColor @Composable get() = LocalPal.current.accent
-private val Warn: GlanceColor @Composable get() = LocalPal.current.warn
+internal val LocalPal = androidx.compose.runtime.staticCompositionLocalOf { palette(ThemeMode.SYSTEM) }
+internal val Bg: GlanceColor @Composable get() = LocalPal.current.bg
+internal val Card: GlanceColor @Composable get() = LocalPal.current.card
+internal val Fg: GlanceColor @Composable get() = LocalPal.current.fg
+internal val Muted: GlanceColor @Composable get() = LocalPal.current.muted
+internal val Accent: GlanceColor @Composable get() = LocalPal.current.accent
+internal val Warn: GlanceColor @Composable get() = LocalPal.current.warn
 
-private fun open(context: Context, o: Occurrence?): Intent =
+internal fun open(context: Context, o: Occurrence?): Intent =
     Intent(context, MainActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         if (o != null) {
@@ -185,7 +185,7 @@ private fun Content(context: Context, now: LocalDateTime, day: LocalDate, items:
 
 /** Ikona zajęć w widżecie: linia w kolorze tekstu, kropka pomarańczowa (te same ikony co w aplikacji). */
 @Composable
-private fun WIcon(o: Occurrence, size: androidx.compose.ui.unit.Dp, tint: GlanceColor = Fg) {
+internal fun WIcon(o: Occurrence, size: androidx.compose.ui.unit.Dp, tint: GlanceColor = Fg) {
     val key = remember(o.event.title, o.event.category, o.event.schoolKind, o.event.iconKey) { pl.sportfamily.app.ui.components.eventSfIcon(o.event).key }
     val res = WidgetIcons[key] ?: return
     Box(GlanceModifier.size(size)) {
@@ -287,7 +287,7 @@ private fun LinesBlock(lines: List<WidgetLine>, now: LocalDateTime, compact: Boo
 }
 
 /** Dopisek pod tytułem: kto wiezie albo odbiera, gdzie dziecko zostaje albo miejsce. */
-private fun subText(o: Occurrence, now: LocalDateTime, compact: Boolean): String {
+internal fun subText(o: Occurrence, now: LocalDateTime, compact: Boolean): String {
     val running = !o.start.isAfter(now)
     val dep = o.departure
     return when {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:background="@drawable/widget_preview_bg" android:padding="12dp">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Szkoła (Librus)" android:textSize="14sp" android:textColor="#151A3A" android:textStyle="bold" /><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Ania" android:textSize="16sp" android:textColor="#151A3A" android:textStyle="bold" android:layout_marginTop="6dp"/><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="frekwencja 96%" android:textSize="13sp" android:textColor="#151A3A" /><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="nowe oceny: 2" android:textSize="12sp" android:textColor="#6B7090" />
+</LinearLayout>

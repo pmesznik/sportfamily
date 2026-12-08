@@ -14,7 +14,6 @@ import pl.sportfamily.app.SportFamilyApp
 import pl.sportfamily.app.domain.Planner
 import pl.sportfamily.app.domain.ReminderPlanner
 import pl.sportfamily.app.ui.theme.SchoolSettings
-import pl.sportfamily.app.widget.TodayWidget
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -45,11 +44,9 @@ object ReminderScheduler {
 
         val occ = Planner.occurrences(data, now.toLocalDate(), now.toLocalDate().plusDays(1))
         // Widżet na ekranie pokazuje odliczanie, więc odświeżamy go co minutę, gdy coś trwa albo zaraz się zacznie.
-        val hasWidget = runCatching {
-            androidx.glance.appwidget.GlanceAppWidgetManager(app).getGlanceIds(TodayWidget::class.java).isNotEmpty()
-        }.getOrDefault(false)
+        val hasWidget = pl.sportfamily.app.widget.Widgets.anyPlaced(app)
         schedule(app, ReminderPlanner.nextWake(all, occ, now.plusSeconds(30), minuteTick = hasWidget))
-        runCatching { TodayWidget.refresh(app) }
+        runCatching { pl.sportfamily.app.widget.Widgets.refreshAll(app) }
     }
 
     private fun schedule(context: Context, at: LocalDateTime) {
