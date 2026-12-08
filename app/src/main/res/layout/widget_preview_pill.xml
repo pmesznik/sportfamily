@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:background="@drawable/widget_preview_bg" android:padding="12dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="horizontal"><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Zmiana" android:textSize="12sp" android:textColor="#B3261E" android:textStyle="bold" android:layout_marginEnd="8dp"/><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Zastępstwo: 4. Biologia, dziś" android:textSize="13sp" android:textColor="#B3261E" android:textStyle="bold" /></LinearLayout>
+</LinearLayout>
