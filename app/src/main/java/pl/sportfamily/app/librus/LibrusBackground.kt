@@ -104,6 +104,30 @@ object LibrusSync {
         }
     }
 
+    /**
+     * Plan lekcji w tle: to samo co [pl.sportfamily.app.ui.MainViewModel] po ręcznym pobraniu. Pierwszy plan dziecka wchodzi od razu,
+     * dalsze zmiany po zobaczeniu w dwóch pobraniach z różnych tygodni. Zwraca true, gdy plan został zmieniony.
+     */
+    suspend fun applyPlanInBackground(c: Context, repo: Repository, child: Child, fresh: LibrusData): Boolean {
+        val auto = c.getSharedPreferences("librus_plan_auto", Context.MODE_PRIVATE)
+        if (auto.getBoolean("off_${child.id}", false) || "plan lekcji" in fresh.unavailable || fresh.timetable.isEmpty()) return false
+        val d = repo.data.first()
+        val (from, until) = LibrusTimetable.period(LocalDate.now())
+        val result = LibrusTimetable.merge(fresh.timetable, d.events, d.eventChildren, child.id, from, until)
+        val key = "pending_${child.id}"
+        val kids = d.eventChildren.filter { it.childId == child.id }.map { it.eventId }.toSet()
+        val first = d.events.none { it.importTag == LibrusTimetable.TAG && it.id in kids && (it.repeatUntilDay ?: Long.MAX_VALUE) >= from.toEpochDay() }
+        val step = LibrusTimetable.autoStep(
+            result, LibrusTimetable.signature(fresh.timetable), auto.getString(key, null), System.currentTimeMillis(),
+            week = LibrusTimetable.weekToFetch(LocalDate.now()).toString(), immediate = first,
+        )
+        auto.edit().apply { if (step.pending == null) remove(key) else putString(key, step.pending) }.apply()
+        if (!step.apply) return false
+        val undo = repo.applyLessons(result.save)
+        c.getSharedPreferences("librus_plan_undo", Context.MODE_PRIVATE).edit().putString("${child.id}", undo.toJson()).apply()
+        return true
+    }
+
     fun describe(item: LibrusCalendar.Item): String {
         val day = LocalDate.ofEpochDay(item.event.startDay).format(DateTimeFormatter.ofPattern("d.MM"))
         return "${item.event.title} ($day)"
@@ -135,6 +159,7 @@ class LibrusWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 LibrusStore.save(c, child.id, LibrusAccount(account.login, account.password, LocalDateTime.now().format(fmt), data))
                 val today = LocalDate.now()
                 val items = LibrusSync.syncCalendar(c, repo, child.id, data, auto, today)
+                runCatching { LibrusSync.applyPlanInBackground(c, repo, child, data) }
                 val grades = LibrusCalendar.newGrades(account.data, data, today)
                 // Pending przy trybie "pytaj" wraca przy każdym pobraniu, więc powiadamiamy tylko o tym, czego jeszcze nie pokazaliśmy.
                 val notified = calPrefs.getStringSet("notified_${child.id}", emptySet()).orEmpty()
