@@ -46,6 +46,16 @@ object HiddenLessons {
         return isHidden(data.hiddenLessons, childId, day, lesson, all)
     }
 
+    /** Lekcje ukryte regułami w danym dniu: dziecko -> lekcje (do szarych wpisów w kalendarzu). W dni wolne od szkoły nic. */
+    fun hiddenOn(data: PlannerData, day: LocalDate): Map<pl.sportfamily.app.data.Child, List<Lesson>> {
+        if (data.hiddenLessons.isEmpty() || day in data.daysOff(day, day)) return emptyMap()
+        return data.children.mapNotNull { c ->
+            val all = dayLessons(data, c.id, day)
+            val hidden = all.filter { isHidden(data.hiddenLessons, c.id, day, it, all) }
+            if (hidden.isEmpty()) null else c to hidden
+        }.toMap()
+    }
+
     private val days = listOf("poniedziałek", "wtorek", "środa", "czwartek", "piątek")
     private val daysAt = listOf("w poniedziałki", "we wtorki", "w środy", "w czwartki", "w piątki")
 
