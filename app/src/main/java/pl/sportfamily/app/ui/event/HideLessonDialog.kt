@@ -28,7 +28,7 @@ import pl.sportfamily.app.data.HiddenLesson
 import pl.sportfamily.app.domain.Lesson
 import pl.sportfamily.app.ui.MainViewModel
 
-private val WeekdayLong = listOf("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
+private val WeekdayLower = listOf("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
 
 /**
  * "Nie chodzę na tę lekcję": ukrywa lekcję tylko w tym dniu, co tydzień o tej godzinie, cały przedmiot
@@ -42,7 +42,7 @@ fun HideLessonDialog(lesson: Lesson, day: LocalDate, children: List<Child>, dayL
     var chosen by remember { mutableStateOf(children.map { it.id }.toSet()) }
     val isLast = dayLessons.isNotEmpty() && dayLessons.maxByOrNull { it.startMinute } == lesson
     val isFirst = dayLessons.isNotEmpty() && dayLessons.minByOrNull { it.startMinute } == lesson
-    val wd = WeekdayLong[day.dayOfWeek.value - 1]
+    val wd = WeekdayLower[day.dayOfWeek.value - 1]
     fun apply(kind: String) {
         val rules = chosen.map { id ->
             HiddenLesson(
