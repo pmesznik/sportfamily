@@ -217,6 +217,20 @@ fun CalendarScreen(
                     lost.forEach { (numbers, names) ->
                         ToneChip("${names.joinToString(", ")}: bez lekcji ${Planner.numbersLabel(numbers)}", Sf.colors.school, AppIcons.dzienWolny, Modifier.padding(bottom = 8.dp))
                     }
+                    // Lekcje, na które dziecko nie chodzi: szare, bez wpływu na kolizje i wolny czas.
+                    val hiddenToday = remember(data, day, hiddenChildren) {
+                        pl.sportfamily.app.domain.HiddenLessons.hiddenOn(data, day).filterKeys { it.id !in hiddenChildren }
+                    }
+                    hiddenToday.forEach { (child, ls) ->
+                        Text(
+                            "${child.name} nie chodzi: " + ls.joinToString(", ") { "${it.number}. ${it.subject}" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
                     if (dayOcc.isEmpty()) Text("Nic nie zaplanowano.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 dayOcc.forEach { o ->

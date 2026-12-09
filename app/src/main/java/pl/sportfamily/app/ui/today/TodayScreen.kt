@@ -466,6 +466,10 @@ private fun TimelineRow(row: TimelineItem, now: LocalDateTime, onClick: () -> Un
                 val lessons = remember(o.event.notes, o.skippedLessons) {
                     if (o.event.category == Category.SCHOOL) o.lessonList else emptyList()
                 }
+                var hideLesson by remember { mutableStateOf<pl.sportfamily.app.domain.Lesson?>(null) }
+                hideLesson?.let { hl ->
+                    pl.sportfamily.app.ui.event.HideLessonDialog(hl, o.date, o.children, pl.sportfamily.app.domain.Lessons.parse(o.event.notes), onDismiss = { hideLesson = null })
+                }
                 val nowColor = sf.error.main
                 val frac = if (isOngoing(o, now)) {
                     val total = java.time.Duration.between(o.start, o.end).seconds.coerceAtLeast(1).toFloat()
@@ -512,6 +516,8 @@ private fun TimelineRow(row: TimelineItem, now: LocalDateTime, onClick: () -> Un
                                     nowMinute = if (o.date == now.toLocalDate()) now.hour * 60 + now.minute else null,
                                     badges = { l -> o.awayByLesson[l.number].orEmpty().map { "$it poza szkołą" } },
                                     changes = { l -> lessonChanges[l.number] },
+                                    onLessonLongClick = if (o.event.schoolKind == null || o.event.schoolKind == pl.sportfamily.app.data.SchoolKind.LESSONS) ({ hideLesson = it }) else null,
+                                    onRowTap = onClick,
                                     modifier = Modifier.padding(top = 8.dp),
                                     onCurrentRow = { top, h -> lesson = top to h },
                                 )

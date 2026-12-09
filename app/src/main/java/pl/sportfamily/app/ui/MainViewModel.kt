@@ -55,6 +55,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Rozdziela zajęcie wielodniowe na osobne dni. */
     fun splitEvent(eventId: Long) = viewModelScope.launch { repo.splitEvent(eventId) }
 
+    fun hideLessons(rules: List<pl.sportfamily.app.data.HiddenLesson>) = viewModelScope.launch { rules.forEach { repo.hideLesson(it) } }
+    fun restoreLesson(id: Long) = viewModelScope.launch { repo.restoreLesson(id) }
     fun saveChild(child: Child) = viewModelScope.launch { repo.saveChild(child) }
     fun deleteChild(child: Child) = viewModelScope.launch { repo.deleteChild(child) }
     fun savePerson(person: Person) = viewModelScope.launch { repo.savePerson(person) }

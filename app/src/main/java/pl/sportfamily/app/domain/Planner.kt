@@ -35,6 +35,8 @@ data class PlannerData(
     val dayRules: List<pl.sportfamily.app.data.EventDayRule> = emptyList(),
     /** Zmiany pojedynczych terminów. */
     val overrides: List<pl.sportfamily.app.data.OccurrenceOverride> = emptyList(),
+    /** Lekcje, na które dzieci nie chodzą (zwolnienia, grupy). */
+    val hiddenLessons: List<pl.sportfamily.app.data.HiddenLesson> = emptyList(),
     /** Województwo do terminu ferii; null = ferie nieuwzględniane. */
     val voivodeship: Voivodeship? = null,
 ) {
@@ -211,28 +213,34 @@ object Planner {
                 )
             }
         }.sortedWith(compareBy<Occurrence>({ !it.allDay }, { it.start }, { it.event.title }))
-            .let { applyOutings(it) }
+            .let { applyOutings(it, data.hiddenLessons) }
             .let { markStays(it) }
     }
 
     private fun isLessonBlock(o: Occurrence) =
         o.event.category == Category.SCHOOL && (o.event.schoolKind == null || o.event.schoolKind == SchoolKind.LESSONS)
 
-    /** Wyjście ze szkoły zabiera dziecku lekcje, które wypadają w jego czasie; gdy nic nie zostaje, blok lekcji znika. */
-    private fun applyOutings(all: List<Occurrence>): List<Occurrence> {
+    /**
+     * Wyjście ze szkoły i ukryte lekcje (dziecko na nie nie chodzi) zabierają dziecku lekcje; gdy nic nie zostaje,
+     * blok lekcji znika, a gdy zostają, blok zaczyna się od pierwszej i kończy na ostatniej pozostałej lekcji.
+     */
+    private fun applyOutings(all: List<Occurrence>, hidden: List<pl.sportfamily.app.data.HiddenLesson>): List<Occurrence> {
         val outings = all.filter { it.isOuting }
-        if (outings.isEmpty()) return all
+        if (outings.isEmpty() && hidden.isEmpty()) return all
         return all.mapNotNull { o ->
             if (!isLessonBlock(o)) return@mapNotNull o
             val kids = o.children.map { it.id }.toSet()
             val mine = outings.filter { out -> out.children.any { it.id in kids } }
-            if (mine.isEmpty()) return@mapNotNull o
+            val hasHidden = hidden.any { it.childId in kids }
+            if (mine.isEmpty() && !hasHidden) return@mapNotNull o
             val lessons = Lessons.parse(o.event.notes)
             if (lessons.isEmpty()) {
                 // Bez rozpisanych lekcji: blok znika, gdy wyjście obejmuje cały jego czas.
                 return@mapNotNull if (mine.any { !it.start.isAfter(o.start) && !it.end.isBefore(o.end) }) null else o
             }
-            fun skippedBy(c: Child): Set<Int> = lessons.filter { coveredByOuting(it, o.date, c, outings) }.map { it.number }.toSet()
+            fun skippedBy(c: Child): Set<Int> = lessons.filter {
+                coveredByOuting(it, o.date, c, outings) || HiddenLessons.isHidden(hidden, c.id, o.date, it, lessons)
+            }.map { it.number }.toSet()
             val perChild = o.children.associateWith { skippedBy(it) }
             // Znika to, czego nie ma żadne dziecko z bloku; reszta dostaje oznaczenie, kto jest poza szkołą.
             val skipped = perChild.values.reduce { a, b -> a intersect b }
@@ -242,7 +250,15 @@ object Planner {
             when {
                 skipped.size == lessons.size -> null
                 skipped.isEmpty() && away.isEmpty() -> o
-                else -> o.copy(skippedLessons = skipped, awayByLesson = away)
+                else -> {
+                    val left = lessons.filter { it.number !in skipped }
+                    // Blok kurczy się do pozostałych lekcji: czas po ostatniej albo przed pierwszą jest wolny.
+                    val trimmed = if (skipped.isEmpty() || o.allDay || o.multiDay) o else o.copy(
+                        start = o.date.atStartOfDay().plusMinutes(left.minOf { it.startMinute }.toLong()),
+                        end = o.date.atStartOfDay().plusMinutes(left.maxOf { it.endMinute }.toLong()),
+                    )
+                    trimmed.copy(skippedLessons = skipped, awayByLesson = away)
+                }
             }
         }
     }

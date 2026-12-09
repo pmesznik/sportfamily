@@ -11,9 +11,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         Child::class, Person::class, EventEntity::class, EventChild::class, EventException::class,
         ChecklistItem::class, ChecklistCheck::class, TaskEntity::class, SchoolDayOff::class,
-        EventDayRule::class, OccurrenceOverride::class, EventPerson::class,
+        EventDayRule::class, OccurrenceOverride::class, EventPerson::class, HiddenLesson::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -22,7 +22,7 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "sportfamily.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                 .build()
 
         /** v0.8: znacznik importu planu. Dane użytkownika zostają. */
@@ -33,6 +33,14 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /** v0.11: godziny i osoby osobno dla dni tygodnia oraz zmiany pojedynczych terminów. */
+        /** v0.35: lekcje, na które dziecko nie chodzi (nowa tabela, dane użytkownika zostają). */
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `hidden_lessons` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `childId` INTEGER NOT NULL, `kind` TEXT NOT NULL, `subject` TEXT NOT NULL, `weekday` INTEGER NOT NULL, `number` INTEGER NOT NULL, `day` INTEGER NOT NULL, FOREIGN KEY(`childId`) REFERENCES `children`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_hidden_lessons_childId` ON `hidden_lessons` (`childId`)")
+            }
+        }
+
         /** v0.24: osoby wożące dzielą się na rodzinę i spoza rodziny. */
         val MIGRATION_11_12 = object : Migration(11, 12) {
             override fun migrate(db: SupportSQLiteDatabase) {

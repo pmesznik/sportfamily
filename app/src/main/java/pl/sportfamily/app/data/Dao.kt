@@ -24,6 +24,14 @@ interface PlannerDao {
     @Query("SELECT * FROM event_children")
     fun observeEventChildren(): Flow<List<EventChild>>
 
+    @Query("SELECT * FROM hidden_lessons ORDER BY childId, subject, id")
+    fun observeHiddenLessons(): Flow<List<HiddenLesson>>
+
+    @Insert suspend fun insertHiddenLesson(h: HiddenLesson): Long
+
+    @Query("DELETE FROM hidden_lessons WHERE id = :id")
+    suspend fun deleteHiddenLesson(id: Long)
+
     @Query("SELECT * FROM event_persons")
     fun observeEventPersons(): Flow<List<EventPerson>>
 
