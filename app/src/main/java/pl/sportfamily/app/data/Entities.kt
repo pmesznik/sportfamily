@@ -190,3 +190,39 @@ data class OccurrenceOverride(
     /** W tym terminie nie sprawdzamy kolizji dorosłych uczestników (np. mama i tak nie idzie na wizytę taty). */
     @ColumnInfo(defaultValue = "0") val skipPeopleConflicts: Boolean = false,
 )
+
+/**
+ * Lekcja, na którą dziecko nie chodzi (zwolnienie, grupy). Reguła dziecka, niezależna od planu z Librusa,
+ * więc przeżywa jego odświeżanie. [kind] to jedna z [HiddenKind]; pola nieużywane przez dany rodzaj to 0 albo "".
+ */
+@Entity(
+    tableName = "hidden_lessons",
+    foreignKeys = [ForeignKey(Child::class, ["id"], ["childId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("childId")],
+)
+data class HiddenLesson(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val childId: Long,
+    val kind: String,
+    /** Nazwa przedmiotu (tak jak w planie). */
+    val subject: String = "",
+    /** 1 = poniedziałek ... 5 = piątek (rodzaj SLOT). */
+    val weekday: Int = 0,
+    /** Numer lekcji (rodzaje DAY i SLOT). */
+    val number: Int = 0,
+    /** Dzień (epoch day) dla rodzaju DAY. */
+    val day: Long = 0,
+)
+
+object HiddenKind {
+    /** Jedna lekcja w jednym dniu. */
+    const val DAY = "DAY"
+    /** Ta lekcja co tydzień: dzień tygodnia + numer lekcji + przedmiot. */
+    const val SLOT = "SLOT"
+    /** Cały przedmiot. */
+    const val SUBJECT = "SUBJECT"
+    /** Przedmiot tylko wtedy, gdy jest ostatnią lekcją dnia. */
+    const val LAST = "LAST"
+    /** Przedmiot tylko wtedy, gdy jest pierwszą lekcją dnia. */
+    const val FIRST = "FIRST"
+}

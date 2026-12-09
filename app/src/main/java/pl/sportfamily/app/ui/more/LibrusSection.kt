@@ -45,6 +45,7 @@ fun LibrusSection(children: List<Child>, gate: PasswordGate, onOpenSchool: () ->
     Column(Modifier.fillMaxWidth()) {
         Button(onClick = onOpenSchool, modifier = Modifier.padding(top = 6.dp)) { Text("Otwórz panel Szkoła") }
         LibrusBackgroundCard()
+        HiddenLessonsCard(children)
         if (!unlocked) {
             OutlinedButton(
                 onClick = { gate.run("Konta Librusa.") { unlocked = true } },
@@ -164,6 +165,36 @@ private fun LibrusBackgroundCard() {
                 )
             }
             Switch(checked = auto, onCheckedChange = { auto = it; pl.sportfamily.app.librus.LibrusBackground.setAuto(context, it) })
+        }
+    }
+}
+
+/** Lekcje, na które dziecko nie chodzi, z przyciskiem Przywróć. */
+@Composable
+private fun HiddenLessonsCard(children: List<Child>) {
+    val vm: pl.sportfamily.app.ui.MainViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val data by vm.data.collectAsState()
+    val rules = data?.hiddenLessons.orEmpty()
+    SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Text("Ukryte lekcje", style = MaterialTheme.typography.titleMedium)
+        if (rules.isEmpty()) {
+            Text(
+                "Jeśli dziecko nie chodzi na jakąś lekcję, przytrzymaj ją w planie (Dzisiaj albo karta Szkoła w kalendarzu) i wybierz \"Nie chodzę na tę lekcję\".",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            children.forEach { c ->
+                val mine = rules.filter { it.childId == c.id }
+                if (mine.isNotEmpty()) {
+                    Text(c.name, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                    mine.forEach { r ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(pl.sportfamily.app.domain.HiddenLessons.describe(r), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            TextButton(onClick = { vm.restoreLesson(r.id) }) { Text("Przywróć") }
+                        }
+                    }
+                }
+            }
         }
     }
 }

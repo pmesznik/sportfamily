@@ -20,8 +20,14 @@ class Repository(private val dao: PlannerDao) {
                 customDaysOff = off.map { d -> pl.sportfamily.app.domain.CustomDayOff(LocalDate.ofEpochDay(d.day), d.label) },
             )
         },
-        combine(dao.observeDayRules(), dao.observeOverrides(), dao.observeEventPersons()) { r, o, ep -> Triple(r, o, ep) },
-    ) { a, b, ro -> a.copy(exceptions = b.exceptions, checklist = b.checklist, checks = b.checks, tasks = b.tasks, customDaysOff = b.customDaysOff, dayRules = ro.first, overrides = ro.second, eventPersons = ro.third) }
+        combine(dao.observeDayRules(), dao.observeOverrides(), dao.observeEventPersons(), dao.observeHiddenLessons()) { r, o, ep, h -> listOf(r, o, ep, h) },
+    ) { a, b, ro ->
+        @Suppress("UNCHECKED_CAST")
+        a.copy(hiddenLessons = ro[3] as List<HiddenLesson>, exceptions = b.exceptions, checklist = b.checklist, checks = b.checks, tasks = b.tasks, customDaysOff = b.customDaysOff, dayRules = ro[0] as List<EventDayRule>, overrides = ro[1] as List<OccurrenceOverride>, eventPersons = ro[2] as List<EventPerson>)
+    }
+
+    suspend fun hideLesson(h: HiddenLesson) = dao.insertHiddenLesson(h)
+    suspend fun restoreLesson(id: Long) = dao.deleteHiddenLesson(id)
 
     suspend fun ensureDefaults() {
         if (dao.personCount() == 0) {

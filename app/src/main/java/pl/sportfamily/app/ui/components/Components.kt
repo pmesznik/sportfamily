@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -403,6 +404,10 @@ fun LessonList(
     changes: (pl.sportfamily.app.domain.Lesson) -> String? = { null },
     /** Stuknięcie w lekcję (null = lista tylko do odczytu). */
     onLessonClick: ((pl.sportfamily.app.domain.Lesson) -> Unit)? = null,
+    /** Długie przytrzymanie lekcji, np. "Nie chodzę na tę lekcję". */
+    onLessonLongClick: ((pl.sportfamily.app.domain.Lesson) -> Unit)? = null,
+    /** Zwykłe stuknięcie, gdy lista nie ma własnej akcji, a ma długie przytrzymanie (np. otwarcie karty dnia). */
+    onRowTap: (() -> Unit)? = null,
     /** Pozycja (góra i wysokość, w pikselach okna) wiersza trwającej lekcji; Dzisiaj rysuje w nim linię "teraz". */
     onCurrentRow: ((top: Float, height: Float) -> Unit)? = null,
 ) {
@@ -431,7 +436,14 @@ fun LessonList(
                     .then(if (current && onCurrentRow != null) Modifier.onGloballyPositioned { onCurrentRow(it.positionInRoot().y, it.size.height.toFloat()) } else Modifier)
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (current) sf.school.container else Color.Transparent)
-                    .then(if (onLessonClick != null) Modifier.clickable(onClickLabel = "Dodaj kartkówkę lub sprawdzian") { onLessonClick(l) }.heightIn(min = 40.dp) else Modifier)
+                    .then(
+                        if (onLessonClick != null || onLessonLongClick != null) Modifier.combinedClickable(
+                            onClickLabel = if (onLessonClick != null) "Dodaj kartkówkę lub sprawdzian" else null,
+                            onLongClickLabel = "Nie chodzę na tę lekcję",
+                            onLongClick = onLessonLongClick?.let { f -> { f(l) } },
+                            onClick = { if (onLessonClick != null) onLessonClick(l) else onRowTap?.invoke() },
+                        ).heightIn(min = 40.dp) else Modifier
+                    )
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

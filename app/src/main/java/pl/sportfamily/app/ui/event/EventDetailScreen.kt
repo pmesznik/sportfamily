@@ -95,6 +95,7 @@ fun EventDetailScreen(
     onOpenOccurrence: (Occurrence) -> Unit = {},
 ) {
     var lessonMenu by remember { mutableStateOf<pl.sportfamily.app.domain.Lesson?>(null) }
+    var hideLesson by remember { mutableStateOf<pl.sportfamily.app.domain.Lesson?>(null) }
     val dayOcc = remember(data, day) { Planner.occurrences(data, day, day) }
     val occ: Occurrence? = remember(data, eventId, day) {
         Planner.occurrences(data.copy(events = data.events.filter { it.id == eventId }), day, day).firstOrNull()
@@ -169,8 +170,9 @@ fun EventDetailScreen(
                             badges = { l -> pl.sportfamily.app.domain.SchoolTasks.forLesson(l, day, kids, dayOcc).mapNotNull { it.event.schoolKind }.map { pl.sportfamily.app.domain.SchoolTasks.label(it) } + occ.awayByLesson[l.number].orEmpty().map { "$it poza szkołą" } },
                             changes = { l -> lessonChanges[l.number] },
                             onLessonClick = { lessonMenu = it },
+                            onLessonLongClick = { hideLesson = it },
                         )
-                        Text("Stuknij przedmiot, żeby dodać kartkówkę, sprawdzian, pracę domową albo projekt.",
+                        Text("Stuknij przedmiot, żeby dodać kartkówkę, sprawdzian, pracę domową albo projekt. Przytrzymaj, jeśli dziecko nie chodzi na tę lekcję.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else if (e.notes.isNotBlank()) Detail(AppIcons.notatki, e.notes, null)
                 }
@@ -270,6 +272,10 @@ fun EventDetailScreen(
         }
     }
 
+    val hl = hideLesson
+    if (hl != null && occ != null && (e0IsLessons(occ))) {
+        HideLessonDialog(hl, day, occ.children, pl.sportfamily.app.domain.Lessons.parse(occ.event.notes), onDismiss = { hideLesson = null })
+    }
     val lm = lessonMenu
     if (lm != null && occ != null) {
         val kids = occ.children.map { it.id }
@@ -429,3 +435,5 @@ private fun TransportRow(label: String, person: pl.sportfamily.app.data.Person?,
         }
     }
 }
+
+private fun e0IsLessons(o: Occurrence) = o.event.category == pl.sportfamily.app.data.Category.SCHOOL && (o.event.schoolKind == null || o.event.schoolKind == pl.sportfamily.app.data.SchoolKind.LESSONS)

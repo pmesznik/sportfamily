@@ -54,6 +54,8 @@ internal object WidgetData {
             for (chg in acc.data.changes) {
                 val d = runCatching { LocalDate.parse(chg.date) }.getOrNull() ?: continue
                 if (d != today && d != tomorrow) continue
+                // Lekcja, na którą dziecko nie chodzi (zwolnienie, grupa), nie daje alarmu.
+                if (pl.sportfamily.app.domain.HiddenLessons.isHiddenByNumber(data, ch.id, d, chg.number, chg.subject)) continue
                 val label = if (chg.kind == pl.sportfamily.app.librus.LibrusLessonChange.CANCELLED) "Odwołane" else "Zastępstwo"
                 val text = "$label: ${chg.number}.${if (chg.subject.isNotBlank()) " ${chg.subject}" else ""}, ${if (d == today) "dziś" else "jutro"}" + if (many) " (${ch.name})" else ""
                 if (seen.add(text)) alerts += WAlert(d, text)
