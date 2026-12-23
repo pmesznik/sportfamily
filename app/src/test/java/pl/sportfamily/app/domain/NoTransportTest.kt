@@ -53,4 +53,15 @@ class NoTransportTest {
         val back = listOf(OccurrenceOverride(1, mon.toEpochDay(), noTransport = false))
         assertFalse(Planner.occurrences(data(tennis.copy(noTransport = true), back), mon, mon).single().noTransport)
     }
+
+    @Test fun disabledTransportGivesNoDriverOverlap() {
+        val a = tennis.copy(dropOffPersonId = 1, pickUpPersonId = 1)
+        val b = a.copy(id = 2, title = "Basen", placeName = "Basen")
+        fun kinds(second: EventEntity) = Planner.conflicts(Planner.occurrences(PlannerData(
+            children = listOf(Child(1, "Staś", 0), Child(2, "Ola", 0)), persons = listOf(pl.sportfamily.app.data.Person(1, "Mama")),
+            events = listOf(a, second), eventChildren = listOf(EventChild(1, 1), EventChild(2, 2)),
+        ), mon, mon)).map { it.kind }
+        assertTrue(ConflictKind.DRIVER_OVERLAP in kinds(b))
+        assertFalse(ConflictKind.DRIVER_OVERLAP in kinds(b.copy(noTransport = true)))
+    }
 }

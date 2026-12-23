@@ -178,8 +178,9 @@ object Backup {
             Runtime.getRuntime().exit(0)
             null
         } catch (e: Exception) {
-            tmp.delete()
             "Nie udało się przywrócić kopii: ${e.message ?: e.javaClass.simpleName}"
+        } finally {
+            tmp.delete()
         }
     }
 

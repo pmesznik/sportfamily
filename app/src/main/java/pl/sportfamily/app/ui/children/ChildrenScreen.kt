@@ -115,7 +115,7 @@ fun ChildrenScreen(
             val mine = occ.filter { o -> o.attendees.any { it.id == c.id } }
             val stats = pl.sportfamily.app.domain.ChildStats.month(occ, c.id, now)
             val nextSport = mine.firstOrNull { it.start.isAfter(now) && it.event.category != Category.SCHOOL }
-            val nextSchool = mine.firstOrNull { it.start.isAfter(now) && it.event.category == Category.SCHOOL && it.event.schoolKind != SchoolKind.LESSONS }
+            val nextSchool = mine.firstOrNull { it.start.isAfter(now) && it.event.category == Category.SCHOOL && !pl.sportfamily.app.domain.ReminderPlanner.isLessons(it) }
             SfCard(Modifier.fillMaxWidth().padding(bottom = 12.dp).appear(data.children.indexOfFirst { it.id == c.id }.takeIf { it >= 0 } ?: (data.children.size + data.family.indexOfFirst { -it.id == c.id })), onClick = { if (c.id > 0) editing = c else editingPerson = data.family.firstOrNull { it.id == -c.id } }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     KidDot(c, 52.dp)

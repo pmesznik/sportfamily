@@ -36,7 +36,7 @@ object EventSearch {
         SearchFilter.SPORT -> e.category == Category.SPORT
         SearchFilter.EXTRA -> e.category == Category.EXTRA
         SearchFilter.SCHOOL -> e.category == Category.SCHOOL
-        SearchFilter.FAMILY -> e.category in setOf(Category.FAMILY, Category.IMPORTANT, Category.DOCTOR, Category.BIRTHDAY, Category.GUESTS, Category.OUTING)
+        SearchFilter.FAMILY -> e.category in setOf(Category.FAMILY, Category.IMPORTANT, Category.DOCTOR, Category.BIRTHDAY, Category.GUESTS, Category.OUTING, Category.TRIP)
     }
 
     /**
@@ -69,7 +69,7 @@ object EventSearch {
         val hits = matching.groupBy { it.event.id }.flatMap { (_, occs) ->
             val e = occs.first().event
             if (e.repeatDays != 0) {
-                val pick = if (whenMode == SearchWhen.PAST) occs.maxByOrNull { it.start } else occs.minByOrNull { it.start }
+                val pick = occs.filter { it.date >= today }.minByOrNull { it.start } ?: occs.maxByOrNull { it.start }
                 listOfNotNull(pick?.let { SearchHit(it, true) })
             } else occs.map { SearchHit(it, false) }
         }

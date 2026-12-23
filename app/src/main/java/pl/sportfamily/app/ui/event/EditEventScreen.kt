@@ -64,10 +64,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
@@ -80,6 +85,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import pl.sportfamily.app.data.asMember
 import pl.sportfamily.app.data.ChecklistItem
+import pl.sportfamily.app.data.EventDayRule
 import pl.sportfamily.app.data.EventEntity
 import pl.sportfamily.app.data.SchoolKind
 import pl.sportfamily.app.domain.PlannerData
@@ -106,6 +112,21 @@ private val ChecklistTemplates = linkedMapOf(
     "Basen" to listOf("Strój kąpielowy", "Czepek", "Okularki", "Klapki", "Ręcznik", "Szampon"),
     "Turniej" to listOf("Sprzęt", "Strój x2", "Ręcznik", "Woda i przekąski", "Legitymacja zawodnika", "Opłata startowa"),
     "Wyjazd" to listOf("Dokumenty", "Ubrania", "Kosmetyczka", "Ładowarka", "Leki"),
+)
+
+// Lista i ustawienia dni muszą przetrwać obrót ekranu razem z resztą formularza, inaczej Zapisz skasowałby je w bazie.
+private val ChecklistSaver = listSaver<SnapshotStateList<ChecklistItem>, Any>(
+    save = { l -> l.flatMap { listOf(it.id, it.eventId, it.text, it.position) } },
+    restore = { v -> v.chunked(4).map { (id, ev, text, pos) -> ChecklistItem(id as Long, ev as Long, text as String, pos as Int) }.toMutableStateList() },
+)
+
+private val DayRulesSaver = listSaver<SnapshotStateMap<Int, EventDayRule>, Any?>(
+    save = { m -> m.values.flatMap { listOf(it.eventId, it.weekday, it.startMinute, it.endMinute, it.dropOffPersonId, it.pickUpPersonId) } },
+    restore = { v ->
+        mutableStateMapOf<Int, EventDayRule>().apply {
+            v.chunked(6).forEach { r -> put(r[1] as Int, EventDayRule(r[0] as Long, r[1] as Int, r[2] as Int?, r[3] as Int?, r[4] as Long?, r[5] as Long?)) }
+        }
+    },
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -135,7 +156,7 @@ fun EditEventScreen(
     var end by rememberSaveable { mutableIntStateOf(17 * 60 + 30) }
     var repeatDays by rememberSaveable { mutableIntStateOf(0) }
     var everyWeeks by rememberSaveable { mutableIntStateOf(1) }
-    val dayRules = remember { androidx.compose.runtime.mutableStateMapOf<Int, pl.sportfamily.app.data.EventDayRule>() }
+    val dayRules = rememberSaveable(saver = DayRulesSaver) { mutableStateMapOf<Int, EventDayRule>() }
     var editingDay by remember { mutableStateOf<Int?>(null) }
     var repeatUntil by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var place by rememberSaveable { mutableStateOf("") }
@@ -170,7 +191,7 @@ fun EditEventScreen(
     val tryClose = { if (eventId == null && title.isNotBlank()) confirmDiscard = true else onClose() }
     androidx.activity.compose.BackHandler(onBack = tryClose)
     var importTag by rememberSaveable { mutableStateOf<String?>(null) }
-    val checklist = remember { mutableStateListOf<ChecklistItem>() }
+    val checklist = rememberSaveable(saver = ChecklistSaver) { mutableStateListOf<ChecklistItem>() }
     var newItem by rememberSaveable { mutableStateOf("") }
 
     var showActivities by remember { mutableStateOf(false) }
@@ -181,7 +202,7 @@ fun EditEventScreen(
         if (eventId != null && !loaded) {
             load(eventId)?.let { src ->
                 val e = src.event
-                title = e.title; category = e.category; schoolKind = e.schoolKind ?: SchoolKind.TEST
+                title = e.title; category = e.category; schoolKind = e.schoolKind ?: if (e.category == Category.SCHOOL) SchoolKind.LESSONS else SchoolKind.TEST
                 childIds = src.childIds.toSet(); personIds = src.personIds.toSet()
                 date = LocalDate.ofEpochDay(e.startDay); endDate = LocalDate.ofEpochDay(e.endDay); multiDay = e.endDay > e.startDay
                 allDay = e.allDay; start = e.startMinute; end = e.endMinute
@@ -197,11 +218,13 @@ fun EditEventScreen(
     }
 
     val adultsOnly = childIds.isEmpty() && personIds.isNotEmpty()
-    val timeError = !allDay && !multiDay && end <= start
+    val oneDay = !multiDay || repeatDays != 0 || endDate <= date
+    val timeError = !allDay && oneDay && end <= start
+    val untilError = repeatDays != 0 && repeatUntil?.isBefore(date) == true
     val titleError = title.isBlank()
 
     fun save() {
-        if (titleError || timeError) { showErrors = true; return }
+        if (titleError || timeError || untilError) { showErrors = true; return }
         val ev = EventEntity(
             id = eventId ?: 0,
             title = title.trim(),
@@ -436,6 +459,7 @@ fun EditEventScreen(
                         FilterChip(selected = false, onClick = { repeatDays = 0; dayRules.clear() }, label = { Text("Jednorazowo") }, modifier = Modifier.heightIn(min = 40.dp))
                     }
                     PickRow(AppIcons.data, "Do kiedy", repeatUntil?.longLabel() ?: "bez końca") { picker = "until" }
+                    if (untilError) Text("Data końca jest przed pierwszym dniem zajęć", color = sf.error.main, style = MaterialTheme.typography.bodySmall)
 
                     Label("Godziny i osoby w poszczególne dni")
                     SfCard(Modifier.fillMaxWidth(), padding = PaddingValues(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {

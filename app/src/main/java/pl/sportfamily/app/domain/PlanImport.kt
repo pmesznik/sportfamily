@@ -66,7 +66,7 @@ object PlanImport {
             n.startsWith("wt") -> DayOfWeek.TUESDAY
             n.startsWith("sr") -> DayOfWeek.WEDNESDAY
             n.startsWith("czw") || n == "cz" -> DayOfWeek.THURSDAY
-            n.startsWith("pi") || n == "pt" -> DayOfWeek.FRIDAY
+            n.startsWith("piat") || n == "pi" || n == "pia" || n == "pt" -> DayOfWeek.FRIDAY
             n.startsWith("sob") || n == "so" -> DayOfWeek.SATURDAY
             n.startsWith("niedz") || n == "nd" || n == "nie" || n == "ndz" -> DayOfWeek.SUNDAY
             n.startsWith("mon") -> DayOfWeek.MONDAY

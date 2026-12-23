@@ -30,19 +30,19 @@ object Updater {
     val available = kotlinx.coroutines.flow.MutableStateFlow<UpdateInfo?>(null)
     private var lastCheck = 0L
 
-    /** Sprawdza, jeśli od ostatniego razu minęła godzina (albo zawsze, gdy force). Wynik trafia do [available]. */
+    /** Rzuca wyjątek, gdy nie udało się sprawdzić (np. brak internetu); wtedy znana wersja zostaje w [available]. Sprawdza, jeśli od ostatniego razu minęła godzina (albo zawsze, gdy force). Wynik trafia do [available]. */
     suspend fun refresh(force: Boolean = false): UpdateInfo? {
         val now = System.currentTimeMillis()
         if (!force && now - lastCheck < 3600_000L) return available.value
         lastCheck = now
-        val info = check()
+        val info = try { check() } catch (e: Exception) { lastCheck = 0L; throw e }
         available.value = info
         return info
     }
 
     suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {
         if (!enabled) return@withContext null
-        runCatching {
+        run {
             val json = JSONObject(download(BuildConfig.UPDATE_MANIFEST_URL).decodeToString())
             UpdateInfo(
                 versionCode = json.getInt("versionCode"),
@@ -50,7 +50,7 @@ object Updater {
                 apkUrl = json.getString("apkUrl"),
                 notes = json.optString("notes"),
             )
-        }.getOrNull()?.takeIf { it.versionCode > BuildConfig.VERSION_CODE }
+        }.takeIf { it.versionCode > BuildConfig.VERSION_CODE }
     }
 
     /** Pobiera APK do pamięci podręcznej. Zwraca plik albo rzuca wyjątek. */

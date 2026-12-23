@@ -352,7 +352,7 @@ fun eventIcon(e: EventEntity): ImageVector = eventSfIcon(e).line
 /** Ikona wydarzenia: linia w kolorze kategorii i pomarańczowa kropka. */
 @Composable
 fun EventIcon(e: EventEntity, tint: Color, modifier: Modifier = Modifier) {
-    val v = remember(e.title, e.category, e.schoolKind) { eventIcon(e) }
+    val v = remember(e.title, e.category, e.schoolKind, e.iconKey) { eventIcon(e) }
     SfIcon(v, null, modifier, tint)
 }
 

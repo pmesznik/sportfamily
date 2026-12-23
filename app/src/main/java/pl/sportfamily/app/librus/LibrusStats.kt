@@ -76,9 +76,7 @@ object LibrusStats {
     fun unexcused(list: List<LibrusAttendance>): Int =
         list.count { !it.presence && (it.short.equals("nb", true) || it.type.equals("Nieobecność", true)) }
 
-    private val quizWords = listOf("kartk", "sprawdzian", "klasów", "test", "praca klasowa", "odpowied")
-
-    fun isTest(e: LibrusEvent): Boolean = "${e.category} ${e.content}".lowercase().let { t -> quizWords.any { it in t } }
+    fun isTest(e: LibrusEvent): Boolean = LibrusCalendar.isTest(e)
 
     fun upcoming(events: List<LibrusEvent>, today: LocalDate, limit: Int = 20): List<LibrusEvent> =
         events.filter { it.date >= today.toString() }.sortedBy { it.date }.take(limit)

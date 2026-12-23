@@ -97,8 +97,9 @@ fun EventDetailScreen(
     var lessonMenu by remember { mutableStateOf<pl.sportfamily.app.domain.Lesson?>(null) }
     var hideLesson by remember { mutableStateOf<pl.sportfamily.app.domain.Lesson?>(null) }
     val dayOcc = remember(data, day) { Planner.occurrences(data, day, day) }
+    // Najpierw termin z całego dnia: tylko tam widać pobyt na miejscu między zajęciami i lekcje opuszczone przez wyjście.
     val occ: Occurrence? = remember(data, eventId, day) {
-        Planner.occurrences(data.copy(events = data.events.filter { it.id == eventId }), day, day).firstOrNull()
+        dayOcc.firstOrNull { it.event.id == eventId } ?: Planner.occurrences(data.copy(events = data.events.filter { it.id == eventId }), day, day).firstOrNull()
     }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmSplit by remember { mutableStateOf(false) }
@@ -361,7 +362,7 @@ fun EventDetailScreen(
         val parts = remember(occ.event) { pl.sportfamily.app.domain.EventSplit.split(occ.event) }
         AlertDialog(
             onDismissRequest = { confirmSplit = false },
-            title = { Text("Rozdzielić na ${parts.size} osobne zajęcia?") },
+            title = { Text("Rozdzielić na osobne zajęcia (${parts.size})?") },
             text = {
                 Text(
                     "Zamiast jednego zajęcia \"${occ.event.title}\" powstanie ${parts.size} osobnych, po jednym na dzień: " +

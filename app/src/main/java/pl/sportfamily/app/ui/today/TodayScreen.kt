@@ -115,7 +115,7 @@ fun TodayScreen(
     val next = remember(week, now) {
         week.firstOrNull {
             !it.allDay && it.end.isAfter(now) &&
-                !(it.event.category == Category.SCHOOL && it.event.schoolKind == pl.sportfamily.app.data.SchoolKind.LESSONS)
+                !pl.sportfamily.app.domain.ReminderPlanner.isLessons(it)
         }
     }
     val conflicts = remember(week, now) {
@@ -229,7 +229,7 @@ private fun ConflictBanner(c: Conflict, today: LocalDate, onClick: () -> Unit) {
         ConflictKind.NO_PICKUP -> "$day: nikt nie odbiera ($who)" to "${c.a.event.title} ${c.a.end.hm()}, brak osoby do odbioru"
         ConflictKind.CHILD_OVERLAP -> "$day: $who w dwóch miejscach" to "${c.a.event.title} i ${c.b?.event?.title} nakładają się"
         ConflictKind.PERSON_OVERLAP -> "$day: ${(c.a.people.map { it.name }.filter { n -> c.b?.people?.any { it.name == n } == true || c.b?.dropOff?.name == n || c.b?.pickUp?.name == n }.ifEmpty { c.a.people.map { it.name } }).joinToString()} zajęty(a) w dwóch miejscach" to "${c.a.event.title} ${c.a.start.hm()} i ${c.b?.event?.title} ${c.b?.start?.hm()}"
-        ConflictKind.DRIVER_OVERLAP -> "$day: ${c.a.dropOff?.name ?: c.a.pickUp?.name} ma dwa kursy" to "${c.a.event.title} ${c.a.start.hm()} i ${c.b?.event?.title} ${c.b?.start?.hm()}"
+        ConflictKind.DRIVER_OVERLAP -> "$day: ${(listOfNotNull(c.a.dropOff, c.a.pickUp).firstOrNull { p -> p.id == c.b?.dropOff?.id || p.id == c.b?.pickUp?.id } ?: c.a.dropOff ?: c.a.pickUp)?.name} ma dwa kursy" to "${c.a.event.title} ${c.a.start.hm()} i ${c.b?.event?.title} ${c.b?.start?.hm()}"
     }
     Row(
         Modifier
@@ -448,9 +448,9 @@ private fun TimelineRow(row: TimelineItem, now: LocalDateTime, onClick: () -> Un
                 Column(Modifier.padding(start = 10.dp)) {
                     Text("Wyjazd: ${o.event.title.lowercase()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
                     Text(
-                        (o.dropOff?.name ?: "brak kierowcy") + ", ${o.event.travelMinutes} min",
+                        listOfNotNull(o.dropOff?.name ?: if (o.needsDropOff) "brak kierowcy" else null, "${o.event.travelMinutes} min").joinToString(),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (o.dropOff == null) sf.error.main else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (o.dropOff == null && o.needsDropOff) sf.error.main else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

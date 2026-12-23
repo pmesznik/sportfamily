@@ -128,4 +128,11 @@ class RemindersTest {
         assertEquals(day, ReminderPlanner.widgetItems(data(gala, tomorrowTennis), at(9)).first)
         assertEquals(day.plusDays(1), ReminderPlanner.widgetItems(data(gala, tomorrowTennis), at(19)).first)
     }
+
+    @Test fun librusEntryMovedToOtherCategoryDoesNotBreakReminders() {
+        val moved = tennis.copy(id = 3, category = Category.IMPORTANT, schoolKind = null, importTag = pl.sportfamily.app.librus.LibrusCalendar.PREFIX + "x")
+        val r = plan(data(tennis, moved))
+        assertTrue(r.any { it.occ.event.id == 1L })
+        assertTrue(r.none { it.kind == ReminderKind.SCHOOL_TASK })
+    }
 }

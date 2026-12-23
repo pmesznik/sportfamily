@@ -62,11 +62,15 @@ object FamilyStats {
             }
         }
         val t = fold(e.title)
+        // Jednoznaczna kategoria wygrywa ze słowami z nazwy: "Operacja" u lekarza to nie opera.
+        when (e.category) {
+            Category.DOCTOR -> return if (keywords.first { it.first == ActivityKind.DENTIST }.second.any { it in t }) ActivityKind.DENTIST else ActivityKind.DOCTOR
+            Category.BIRTHDAY -> return ActivityKind.BIRTHDAY
+            Category.GUESTS -> return ActivityKind.GUESTS
+            else -> Unit
+        }
         keywords.firstOrNull { (_, words) -> words.any { it in t } }?.let { return it.first }
         return when (e.category) {
-            Category.DOCTOR -> ActivityKind.DOCTOR
-            Category.BIRTHDAY -> ActivityKind.BIRTHDAY
-            Category.GUESTS -> ActivityKind.GUESTS
             Category.OUTING -> ActivityKind.OUTING
             Category.TRIP -> ActivityKind.TRIP
             Category.SPORT -> ActivityKind.TRAINING
