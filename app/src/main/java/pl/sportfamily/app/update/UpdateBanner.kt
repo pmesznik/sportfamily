@@ -46,7 +46,7 @@ fun UpdateBanner() {
     var error by remember { mutableStateOf<String?>(null) }
 
     LifecycleResumeEffect(Unit) {
-        if (Updater.enabled) scope.launch { Updater.refresh() }
+        if (Updater.enabled) scope.launch { runCatching { Updater.refresh() } } // bez internetu: cicho, spróbujemy przy następnym powrocie
         onPauseOrDispose { }
     }
 
@@ -104,8 +104,10 @@ fun rememberUpdateCheck(): Pair<String?, () -> Unit> {
         status = "Sprawdzam..."
         scope.launch {
             status = if (!Updater.enabled) "Aktualizacje nie są skonfigurowane"
-            else Updater.refresh(force = true)?.let { "Dostępna wersja ${it.versionName}. Pasek instalacji jest u góry ekranu." }
-                ?: "Masz najnowszą wersję"
+            else runCatching { Updater.refresh(force = true) }.fold(
+                { u -> u?.let { "Dostępna wersja ${it.versionName}. Pasek instalacji jest u góry ekranu." } ?: "Masz najnowszą wersję" },
+                { "Nie udało się sprawdzić. Sprawdź internet i spróbuj ponownie." },
+            )
         }
     }
 }

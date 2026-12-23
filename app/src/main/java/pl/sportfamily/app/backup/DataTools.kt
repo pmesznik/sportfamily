@@ -63,7 +63,7 @@ object DataTools {
             runCatching { app.contentResolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         }
         app.database.clearAllTables()
-        listOf("reminders", "backup", "settings", "lock").forEach { app.deleteSharedPreferences(it) }
+        listOf("reminders", "backup", "settings", "lock", "librus_calendar", "librus_plan_undo", "librus_plan_auto", "librus_bg").forEach { app.deleteSharedPreferences(it) }
         pl.sportfamily.app.security.PinVault.delete()
         pl.sportfamily.app.librus.LibrusStore.deleteAll(app)
         val launch = app.packageManager.getLaunchIntentForPackage(app.packageName)!!

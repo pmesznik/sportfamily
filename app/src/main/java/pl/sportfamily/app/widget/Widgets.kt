@@ -99,6 +99,10 @@ internal abstract class SfReceiver : GlanceAppWidgetReceiver() {
 internal fun T(text: String, size: Int, color: GlanceColor, bold: Boolean = false, lines: Int = 1, modifier: GlanceModifier = GlanceModifier) =
     Text(text, modifier = modifier, style = TextStyle(color = color, fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal), maxLines = lines)
 
+/** Wiersze w osobnej kolumnie: Glance pokazuje najwyżej 10 elementów jednej kolumny, resztę po cichu ucina. */
+@Composable
+private fun Rows(content: @Composable () -> Unit) = Column(GlanceModifier.fillMaxWidth()) { content() }
+
 /** Szklana tafla na całą powierzchnię widżetu; dotknięcie otwiera aplikację. */
 @Composable
 internal fun Shell(context: Context, content: @Composable ColumnScope.() -> Unit) {
@@ -183,12 +187,12 @@ internal class NowWidget : SfWidget() {
                 val rows = ((LocalSize.current.height.value - 150f) / 22f).toInt().coerceIn(0, 6)
                 if (rows > 0) {
                     Spacer(GlanceModifier.height(4.dp))
-                    s.items.filter { it !== line?.occ && it !== plan.lines.getOrNull(1)?.occ }.take(rows).forEach { TimeRow(context, it, s.now, wide = false) }
+                    s.items.filter { it !== line?.occ && it !== plan.lines.getOrNull(1)?.occ }.take(rows).let { l -> Rows { l.forEach { TimeRow(context, it, s.now, wide = false) } } }
                 }
             }
             val shown = if (tall) s.alerts.take(3) else s.alerts.take(1)
             if (shown.isNotEmpty()) Spacer(GlanceModifier.defaultWeight().height(2.dp))
-            shown.forEach { T(it.text, 11, Warn, bold = true, lines = 2) }
+            Rows { shown.forEach { T(it.text, 11, Warn, bold = true, lines = 2) } }
         }
     }
 }
@@ -204,7 +208,7 @@ internal class TimelineWidget : SfWidget() {
         Header(dayLabel(s.day, s.today) + " · " + s.day.longLabel().substringAfter(", "), "${s.items.size}")
         if (s.items.isEmpty()) { T("Dziś i jutro nic nie zaplanowano.", 13, Muted); return@Shell }
         val rows = ((LocalSize.current.height.value - 40f - if (s.alerts.isEmpty()) 0f else 28f) / 22f).toInt().coerceIn(1, 8)
-        s.items.take(rows).forEach { TimeRow(context, it, s.now) }
+        Rows { s.items.take(rows).forEach { TimeRow(context, it, s.now) } }
     }
 }
 
@@ -262,11 +266,12 @@ internal class BentoWidget : SfWidget() {
         Spacer(GlanceModifier.height(6.dp))
         T(dayLabel(s.day, s.today), 12, Muted, bold = true)
         val rows = ((LocalSize.current.height.value - 250f - if (s.alerts.isEmpty()) 0f else 28f) / 22f).toInt().coerceIn(0, 8)
-        s.items.filter { it !== line?.occ }.take(rows).forEach { TimeRow(context, it, s.now) }
-        val tomorrow = s.forDay(s.day.plusDays(1)).filter { !ReminderPlanner.isLessons(it) }.firstOrNull()
+        Rows { s.items.filter { it !== line?.occ }.take(rows).forEach { TimeRow(context, it, s.now) } }
+        val nextDay = s.day.plusDays(1)
+        val tomorrow = s.forDay(nextDay).firstOrNull { it.date == nextDay && !ReminderPlanner.isLessons(it) }
         if (tomorrow != null) {
             Spacer(GlanceModifier.defaultWeight().height(2.dp))
-            T("Jutro: ${if (tomorrow.allDay) "" else tomorrow.start.hm() + " "}${tomorrow.event.title}", 12, Muted, lines = 1)
+            T("${dayLabel(nextDay, s.today)}: ${if (tomorrow.allDay) "" else tomorrow.start.hm() + " "}${tomorrow.event.title}", 12, Muted, lines = 1)
         }
     }
 }
@@ -298,7 +303,7 @@ internal class WeekWidget : SfWidget() {
         val rows = ((LocalSize.current.height.value - 120f) / 22f).toInt().coerceIn(2, 9)
         val list = s.upcoming.filter { it.end.isAfter(s.now) && !ReminderPlanner.isLessons(it) && it.date <= s.today.plusDays(6) }.take(rows)
         if (list.isEmpty()) T("W tym tygodniu nic poza szkołą.", 13, Muted)
-        list.forEach { TimeRow(context, it, s.now, label = dayTag(it.date, s.today).cap() + if (it.allDay) "" else " " + it.start.hm(), labelWidth = 92) }
+        Rows { list.forEach { TimeRow(context, it, s.now, label = dayTag(it.date, s.today).cap() + if (it.allDay) "" else " " + it.start.hm(), labelWidth = 92) } }
     }
 }
 

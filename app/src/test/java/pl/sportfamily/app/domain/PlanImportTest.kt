@@ -71,6 +71,8 @@ class PlanImportTest {
         assertEquals(DayOfWeek.SUNDAY, PlanImport.dayOf("Nd"))
         assertEquals(DayOfWeek.THURSDAY, PlanImport.dayOf("Thursday"))
         assertEquals(null, PlanImport.dayOf("Matematyka"))
+        assertEquals(null, PlanImport.dayOf("Pianino"))
+        assertEquals(null, PlanImport.dayOf("Piłka nożna"))
     }
 
     @Test fun xlsxWriteReadRoundTrip() {

@@ -58,7 +58,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun hideLessons(rules: List<pl.sportfamily.app.data.HiddenLesson>) = viewModelScope.launch { rules.forEach { repo.hideLesson(it) } }
     fun restoreLesson(id: Long) = viewModelScope.launch { repo.restoreLesson(id) }
     fun saveChild(child: Child) = viewModelScope.launch { repo.saveChild(child) }
-    fun deleteChild(child: Child) = viewModelScope.launch { repo.deleteChild(child) }
+    fun deleteChild(child: Child) = viewModelScope.launch {
+        repo.deleteChild(child)
+        // Razem z dzieckiem znika zapisany login i dane z Librusa.
+        withContext(Dispatchers.IO) { pl.sportfamily.app.librus.LibrusStore.delete(getApplication<Application>(), child.id) }
+    }
     fun savePerson(person: Person) = viewModelScope.launch { repo.savePerson(person) }
     fun deletePerson(person: Person) = viewModelScope.launch { repo.deletePerson(person) }
 
@@ -106,7 +110,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val first = d.events.none { it.importTag == pl.sportfamily.app.librus.LibrusTimetable.TAG && it.id in kids && (it.repeatUntilDay ?: Long.MAX_VALUE) >= from.toEpochDay() }
         val step = pl.sportfamily.app.librus.LibrusTimetable.autoStep(
             result, pl.sportfamily.app.librus.LibrusTimetable.signature(lessons), autoPrefs.getString(key, null), System.currentTimeMillis(),
-            week = pl.sportfamily.app.librus.LibrusTimetable.weekToFetch(LocalDate.now()).toString(), immediate = first,
+            week = pl.sportfamily.app.librus.LibrusTimetable.stepKey(LocalDate.now()), immediate = first,
         )
         autoPrefs.edit().apply { if (step.pending == null) remove(key) else putString(key, step.pending) }.apply()
         if (step.apply) {
@@ -144,8 +148,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadPendingCalendar() = viewModelScope.launch {
         val ctx = getApplication<Application>()
-        if (pl.sportfamily.app.librus.LibrusBackground.auto(ctx)) { pendingCalendar.value = emptyList(); return@launch }
+        // Zadanie w tle mogło pobrać dane, gdy aplikacja była zwinięta: odświeżamy godzinę i odwołane lekcje.
         val children = repo.data.first().children
+        reloadLibrusStatus(children)
+        if (pl.sportfamily.app.librus.LibrusBackground.auto(ctx)) { pendingCalendar.value = emptyList(); return@launch }
         pendingCalendar.value = withContext(Dispatchers.IO) { pl.sportfamily.app.librus.LibrusSync.pending(ctx, repo, children, LocalDate.now()) }
     }
 

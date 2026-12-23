@@ -19,11 +19,18 @@ object LibrusCalendar {
 
     fun isOurs(e: EventEntity) = e.importTag?.startsWith(PREFIX) == true
 
+    // Całe słowa: "odpowiedni strój" to nie odpowiedź, a "protest" to nie test.
+    private val quiz = Regex("""kartk|(?<!\p{L})odpowied(ź|zi)(?!\p{L})""")
+    private val test = Regex("""sprawdzian|klasów(k|ek)|prac[aęy] klasow|(?<!\p{L})test(?!\p{L}{3})""")
+
+    /** Kartkówka, odpowiedź, sprawdzian, klasówka albo test. */
+    fun isTest(e: LibrusEvent) = kindOf(e) != SchoolKind.SCHOOL_EVENT
+
     private fun kindOf(e: LibrusEvent): SchoolKind {
         val t = "${e.category} ${e.content}".lowercase()
         return when {
-            "kartk" in t || "odpowied" in t -> SchoolKind.QUIZ
-            "sprawdzian" in t || "klasów" in t || "test" in t -> SchoolKind.TEST
+            quiz.containsMatchIn(t) -> SchoolKind.QUIZ
+            test.containsMatchIn(t) -> SchoolKind.TEST
             else -> SchoolKind.SCHOOL_EVENT
         }
     }

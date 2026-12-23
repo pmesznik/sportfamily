@@ -54,4 +54,14 @@ class LibrusCalendarTest {
         assertEquals(0, p.toRemove.size)
         assertEquals(0, LibrusCalendar.plan(items, saved, p.seen, today).toAdd.size)
     }
+
+    @Test fun recognisesKindByWholeWords() {
+        fun kind(category: String, content: String) =
+            LibrusCalendar.items(LibrusData(events = listOf(LibrusEvent("2026-12-08", category, "Polski", content))), today).single().event.schoolKind
+        assertEquals(SchoolKind.SCHOOL_EVENT, kind("Wycieczka", "odpowiedni strój, protest"))
+        assertEquals(SchoolKind.QUIZ, kind("Odpowiedź ustna", ""))
+        assertEquals(SchoolKind.TEST, kind("Praca klasowa", "lektura"))
+        assertEquals(SchoolKind.TEST, kind("Inne", "Test z gramatyki"))
+        assertEquals(SchoolKind.TEST, kind("Klasówka", ""))
+    }
 }

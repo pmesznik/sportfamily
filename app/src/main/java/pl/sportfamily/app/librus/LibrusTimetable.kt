@@ -31,10 +31,14 @@ object LibrusTimetable {
 
     /** Poniedziałek tygodnia do pobrania: w wakacje pierwszy pełny tydzień roku szkolnego, poza nimi przyszły tydzień. */
     fun weekToFetch(today: LocalDate): LocalDate {
-        val summer = today.isAfter(Planner.schoolYearEnd(today.year)) && today.monthValue < 9
-        val base = if (summer) LocalDate.of(today.year, 9, 1) else today
+        val base = if (isSummer(today)) LocalDate.of(today.year, 9, 1) else today
         return base.with(java.time.temporal.TemporalAdjusters.next(DayOfWeek.MONDAY))
     }
+
+    private fun isSummer(today: LocalDate) = today.isAfter(Planner.schoolYearEnd(today.year)) && today.monthValue < 9
+
+    /** Znacznik pobrania dla [autoStep]: tydzień planu, a w wakacje dzień, bo wtedy pobieramy ciągle ten sam tydzień września. */
+    fun stepKey(today: LocalDate): String = (if (isSummer(today)) today else weekToFetch(today)).toString()
 
     fun signature(lessons: List<LibrusLesson>): String =
         lessons.sortedWith(compareBy({ it.day }, { it.from })).joinToString("|") { "${it.day}.${it.number}.${it.from}-${it.to}.${it.subject}" }.hashCode().toString()

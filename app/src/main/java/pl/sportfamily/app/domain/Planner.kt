@@ -106,6 +106,9 @@ data class Occurrence(
     val needsTransport: Boolean
         get() = !noTransport && !adultsOnly && (event.travelMinutes > 0 || event.placeName.isNotBlank()) && !event.allDay && (event.category != Category.SCHOOL || event.schoolKind == SchoolKind.OUTING)
 
+    /** Ktoś naprawdę jedzie po dziecko (także ze szkoły): nie zostaje na kolejne zajęcia, a dojazd nie jest wyłączony. */
+    val hasPickUpTrip: Boolean get() = stayFor == null && !noTransport && !pickUpNA && !adultsOnly
+
     fun overlapsDay(day: LocalDate): Boolean =
         !start.toLocalDate().isAfter(day) && !end.toLocalDate().isBefore(day)
 }
@@ -346,7 +349,7 @@ object Planner {
                 out += Conflict(ConflictKind.DRIVER_OVERLAP, a, b)
                 continue
             }
-            if (a.pickUp != null && a.pickUp.id == b.pickUp?.id && a.event.placeName != b.event.placeName && a.stayFor == null && b.stayFor == null &&
+            if (a.pickUp != null && a.pickUp.id == b.pickUp?.id && a.event.placeName != b.event.placeName && a.hasPickUpTrip && b.hasPickUpTrip &&
                 overlaps(a.end, a.end.plusMinutes(a.event.travelMinutes.toLong()), b.end, b.end.plusMinutes(b.event.travelMinutes.toLong()))
             ) {
                 out += Conflict(ConflictKind.DRIVER_OVERLAP, a, b)
@@ -374,7 +377,7 @@ object Planner {
 
     /** [pick] odbiera osoba, która w tym samym czasie ma zawieźć [drop]. */
     private fun pickThenDrop(pick: Occurrence, drop: Occurrence): Boolean {
-        if (pick.stayFor != null) return false
+        if (!pick.hasPickUpTrip) return false
         val who = pick.pickUp ?: return false
         if (who.id != drop.dropOff?.id) return false
         val dep = drop.departure ?: return false

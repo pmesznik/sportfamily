@@ -79,4 +79,11 @@ class FamilyStatsTest {
     }
 
     @Test fun recognisesAtLeastTwentyFiveActivities() = assertEquals(26, ActivityKind.entries.size)
+
+    @Test fun explicitCategoryWinsOverWordsInTitle() {
+        assertEquals(ActivityKind.DOCTOR, one("Operacja kolana", Category.DOCTOR))
+        assertEquals(ActivityKind.DOCTOR, one("Zabieg", Category.DOCTOR))
+        assertEquals(ActivityKind.DENTIST, one("Ortodonta", Category.DOCTOR))
+        assertEquals(ActivityKind.GUESTS, one("Wizyta babci", Category.GUESTS))
+    }
 }

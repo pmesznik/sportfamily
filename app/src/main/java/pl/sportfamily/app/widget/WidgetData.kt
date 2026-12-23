@@ -36,7 +36,7 @@ internal data class WSnapshot(
     val kids: List<WKid>,
 ) {
     val today: LocalDate get() = now.toLocalDate()
-    fun forDay(d: LocalDate) = upcoming.filter { it.date == d }
+    fun forDay(d: LocalDate) = upcoming.filter { it.overlapsDay(d) }
 }
 
 internal object WidgetData {

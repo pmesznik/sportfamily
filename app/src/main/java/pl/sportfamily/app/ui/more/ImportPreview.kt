@@ -100,7 +100,7 @@ fun ImportPreviewDialog(
 
                     SectionHeader("Dla kogo")
                     if (children.isEmpty()) {
-                        Text("Najpierw dodaj dziecko w zakładce Dzieci, potem wróć do importu.", color = Sf.colors.error.onContainer)
+                        Text("Najpierw dodaj dziecko w zakładce Rodzina, potem wróć do importu.", color = Sf.colors.error.onContainer)
                     } else {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             children.forEach { c ->

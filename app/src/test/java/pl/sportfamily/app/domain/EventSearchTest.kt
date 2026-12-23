@@ -76,4 +76,13 @@ class EventSearchTest {
         val all = EventSearch.search(data, today, "", SearchFilter.ALL, SearchWhen.UPCOMING).map { it.occurrence.start }
         assertEquals(all.sorted(), all)
     }
+
+    @Test fun allModeShowsNearestUpcomingTermOfSeries() {
+        val hit = EventSearch.search(data, today, "tenis", SearchFilter.SPORT, SearchWhen.ALL).single()
+        assertEquals(LocalDate.of(2026, 11, 18), hit.occurrence.date)
+    }
+
+    @Test fun familyFilterIncludesTrips() {
+        assertTrue(EventSearch.matchesFilter(ev(7, "Góry", Category.TRIP, today), SearchFilter.FAMILY))
+    }
 }

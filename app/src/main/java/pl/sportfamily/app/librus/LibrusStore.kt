@@ -44,7 +44,11 @@ object LibrusStore {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val data = cipher.doFinal(json.toString().toByteArray())
         dir(c).mkdirs()
-        file(c, childId).writeBytes(byteArrayOf(cipher.iv.size.toByte()) + cipher.iv + data)
+        // Najpierw plik obok, potem podmiana: przerwany zapis nie może zniszczyć zapisanego konta.
+        val out = file(c, childId)
+        val tmp = File.createTempFile("$childId", ".tmp", dir(c))
+        tmp.writeBytes(byteArrayOf(cipher.iv.size.toByte()) + cipher.iv + data)
+        if (!tmp.renameTo(out)) { tmp.delete(); throw java.io.IOException("Nie udało się zapisać danych Librusa.") }
     }
 
     /** null, gdy nie ma konta albo pliku nie da się odczytać. */

@@ -216,6 +216,7 @@ fun SecuritySection(gate: PasswordGate, onSeedDemo: () -> Unit) {
         val pw = exportPw
         exportPw = null
         if (uri != null && pw != null) scope.launch { message = DataTools.export(context, uri, pw) ?: "Dane wyeksportowane i zaszyfrowane PIN-em rodzica." }
+        else if (uri != null) message = "Eksport został przerwany, plik jest pusty. Spróbuj jeszcze raz."
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> importUri = uri }
 
@@ -229,7 +230,7 @@ fun SecuritySection(gate: PasswordGate, onSeedDemo: () -> Unit) {
     SfCard(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Text(
             "Dane są zapisane na tym telefonie. Kopię w chmurze ustawisz w szufladzie Kopia zapasowa. " +
-                "Sama aplikacja łączy się z internetem tylko po to, żeby sprawdzić, czy jest nowa wersja.",
+                "Aplikacja łączy się z internetem tylko po to, żeby sprawdzić nową wersję i pobrać dane z Librusa, jeśli podasz konto.",
             style = MaterialTheme.typography.bodyMedium,
         )
 

@@ -92,4 +92,11 @@ class LibrusAutoPlanTest {
         val same = LibrusTimetable.merge(plan, listOf(r.save.single().event.copy(id = 9)), listOf(EventChild(9, 1)), 1, LocalDate.of(2026, 12, 2), LocalDate.of(2027, 6, 25))
         assertNull(LibrusTimetable.autoStep(same, sig, first.pending, 13 * h, "2026-12-14").pending)
     }
+
+    @Test
+    fun summerCorrectionCanBeConfirmedOnAnotherDay() {
+        val d = LocalDate.of(2027, 8, 20)
+        assertTrue(LibrusTimetable.stepKey(d) != LibrusTimetable.stepKey(d.plusDays(1)))
+        assertEquals(LibrusTimetable.stepKey(LocalDate.of(2026, 12, 2)), LibrusTimetable.stepKey(LocalDate.of(2026, 12, 3)))
+    }
 }

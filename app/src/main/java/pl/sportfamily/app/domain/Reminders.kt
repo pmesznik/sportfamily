@@ -88,9 +88,11 @@ object ReminderPlanner {
             }
 
             // Kartkówka, sprawdzian, praca domowa, projekt: wieczorem dzień wcześniej, z zakresem materiału.
-            if (prefs.schoolTasks && (SchoolTasks.isTask(o.event) || pl.sportfamily.app.librus.LibrusCalendar.isOurs(o.event))) {
+            // Wpis z Librusa po zmianie kategorii nie ma już rodzaju szkolnego; wyjścia mają własne przypomnienie niżej.
+            val taskKind = o.event.schoolKind
+            if (prefs.schoolTasks && taskKind != null && !o.isOuting && (SchoolTasks.isTask(o.event) || pl.sportfamily.app.librus.LibrusCalendar.isOurs(o.event))) {
                 val at = o.date.minusDays(1).atTime(prefs.packingHour, 0)
-                val kind = SchoolTasks.label(o.event.schoolKind!!).lowercase()
+                val kind = SchoolTasks.label(taskKind).lowercase()
                 val subject = o.event.title.substringAfter(':', o.event.title).trim()
                 out += Reminder(key(o, ReminderKind.SCHOOL_TASK), ReminderKind.SCHOOL_TASK, at, o.start,
                     o, "Jutro $kind: $subject$kids",
