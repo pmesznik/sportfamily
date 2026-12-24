@@ -56,6 +56,12 @@ interface PlannerDao {
     @Query("SELECT * FROM tasks ORDER BY done, CASE WHEN dueDay IS NULL THEN 1 ELSE 0 END, dueDay, id")
     fun observeTasks(): Flow<List<TaskEntity>>
 
+    @Query("SELECT * FROM shopping_items ORDER BY rowid")
+    fun observeShopping(): Flow<List<ShoppingItem>>
+
+    @Query("SELECT * FROM shopping_products ORDER BY rowid")
+    fun observeCustomProducts(): Flow<List<CustomProduct>>
+
     @Query("SELECT * FROM events WHERE id = :id")
     suspend fun getEvent(id: Long): EventEntity?
 
@@ -178,6 +184,11 @@ interface PlannerDao {
     // Zadania
     @Upsert suspend fun upsertTask(task: TaskEntity): Long
     @Delete suspend fun deleteTask(task: TaskEntity)
+    @Upsert suspend fun upsertShopping(item: ShoppingItem)
+    @Delete suspend fun deleteShopping(item: ShoppingItem)
+    @Upsert suspend fun upsertCustomProduct(p: CustomProduct)
+    @Delete suspend fun deleteCustomProduct(p: CustomProduct)
+    @Query("DELETE FROM shopping_items WHERE bought = 1") suspend fun clearBought()
 
     @Transaction
     suspend fun saveEvent(event: EventEntity, childIds: List<Long>, checklist: List<ChecklistItem>, personIds: List<Long> = emptyList()): Long {
