@@ -226,3 +226,16 @@ object HiddenKind {
     /** Przedmiot tylko wtedy, gdy jest pierwszą lekcją dnia. */
     const val FIRST = "FIRST"
 }
+
+/** Produkt na liście zakupów. Na liście są tylko dodane produkty, podpowiedzi z symbolami są w ui/tasks/ShoppingProducts.kt. */
+@Entity(tableName = "shopping_items")
+data class ShoppingItem(
+    @PrimaryKey val name: String,
+    /** Ile kupić, np. "2 szt." */
+    val amount: String = "",
+    val bought: Boolean = false,
+)
+
+/** Własny produkt z wybranym symbolem ([symbol] to klucz ikony). Zostaje w podpowiedziach po zakupach. */
+@Entity(tableName = "shopping_products")
+data class CustomProduct(@PrimaryKey val name: String, val symbol: String = "")
