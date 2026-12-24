@@ -19,6 +19,9 @@ import androidx.compose.material3.Button
 import pl.sportfamily.app.ui.components.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -50,6 +53,7 @@ fun TasksScreen(
     onToggle: (TaskEntity) -> Unit,
     onSave: (TaskEntity) -> Unit,
     onDelete: (TaskEntity) -> Unit,
+    onShowShopping: () -> Unit,
 ) {
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
     if (addRequest) { editing = TaskEntity(title = ""); onAddRequestHandled() }
@@ -57,7 +61,7 @@ fun TasksScreen(
     val done = data.tasks.filter { it.done }
 
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = contentPadding.calculateTopPadding() + 8.dp, bottom = contentPadding.calculateBottomPadding() + 96.dp)) {
-        item { Text("Zadania", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 8.dp)) }
+        item { TasksHeader(shopping = false) { if (it) onShowShopping() } }
         if (data.tasks.isEmpty()) {
             item {
                 EmptyState(AppIcons.zadanie, "Nic do zrobienia", "Opłaty, zgody, zakupy sprzętu. Wpisz je tutaj, a najpilniejsze pokażą się na ekranie Dzisiaj.") {
@@ -79,6 +83,19 @@ fun TasksScreen(
     }
 
     editing?.let { t -> TaskDialog(t, data, today, onDismiss = { editing = null }, onSave = { onSave(it); editing = null }) }
+}
+
+/** Tytuł zakładki i przełącznik między zadaniami a listą zakupów. */
+@Composable
+internal fun TasksHeader(shopping: Boolean, onShopping: (Boolean) -> Unit) {
+    Column {
+        Text("Zadania", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 8.dp))
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf(false to "Do zrobienia", true to "Zakupy").forEachIndexed { i, (value, label) ->
+                SegmentedButton(selected = shopping == value, onClick = { onShopping(value) }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
+            }
+        }
+    }
 }
 
 @Composable

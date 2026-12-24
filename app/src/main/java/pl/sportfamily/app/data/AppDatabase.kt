@@ -11,9 +11,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         Child::class, Person::class, EventEntity::class, EventChild::class, EventException::class,
         ChecklistItem::class, ChecklistCheck::class, TaskEntity::class, SchoolDayOff::class,
-        EventDayRule::class, OccurrenceOverride::class, EventPerson::class, HiddenLesson::class,
+        EventDayRule::class, OccurrenceOverride::class, EventPerson::class, HiddenLesson::class, ShoppingItem::class, CustomProduct::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -22,13 +22,21 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "sportfamily.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
                 .build()
 
         /** v0.8: znacznik importu planu. Dane użytkownika zostają. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE events ADD COLUMN importTag TEXT")
+            }
+        }
+
+        /** v0.37: lista zakupów i własne produkty (nowe tabele, dane użytkownika zostają). */
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `shopping_items` (`name` TEXT NOT NULL, `amount` TEXT NOT NULL, `bought` INTEGER NOT NULL, PRIMARY KEY(`name`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `shopping_products` (`name` TEXT NOT NULL, `symbol` TEXT NOT NULL, PRIMARY KEY(`name`))")
             }
         }
 

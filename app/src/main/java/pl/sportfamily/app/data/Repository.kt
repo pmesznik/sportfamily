@@ -124,6 +124,14 @@ class Repository(private val dao: PlannerDao) {
     suspend fun saveTask(task: TaskEntity) = dao.upsertTask(task)
     suspend fun deleteTask(task: TaskEntity) = dao.deleteTask(task)
 
+    val shopping: Flow<List<ShoppingItem>> = dao.observeShopping()
+    suspend fun saveShopping(item: ShoppingItem) = dao.upsertShopping(item)
+    suspend fun deleteShopping(item: ShoppingItem) = dao.deleteShopping(item)
+    val customProducts: Flow<List<CustomProduct>> = dao.observeCustomProducts()
+    suspend fun saveCustomProduct(p: CustomProduct) = dao.upsertCustomProduct(p)
+    suspend fun deleteCustomProduct(p: CustomProduct) = dao.deleteCustomProduct(p)
+    suspend fun clearBought() = dao.clearBought()
+
     /** Przykładowe dane do wypróbowania aplikacji: dwoje dzieci i typowy tydzień. */
     suspend fun seedDemo() {
         ensureDefaults()

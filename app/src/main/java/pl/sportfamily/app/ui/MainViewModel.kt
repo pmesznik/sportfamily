@@ -25,8 +25,10 @@ import kotlinx.coroutines.launch
 import pl.sportfamily.app.SportFamilyApp
 import pl.sportfamily.app.data.ChecklistItem
 import pl.sportfamily.app.data.Child
+import pl.sportfamily.app.data.CustomProduct
 import pl.sportfamily.app.data.EventEntity
 import pl.sportfamily.app.data.Person
+import pl.sportfamily.app.data.ShoppingItem
 import pl.sportfamily.app.data.TaskEntity
 import pl.sportfamily.app.domain.PlannerData
 import java.time.LocalDate
@@ -69,6 +71,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun saveTask(task: TaskEntity) = viewModelScope.launch { repo.saveTask(task) }
     fun deleteTask(task: TaskEntity) = viewModelScope.launch { repo.deleteTask(task) }
     fun toggleTask(task: TaskEntity) = saveTask(task.copy(done = !task.done))
+
+    val shopping: StateFlow<List<ShoppingItem>> = repo.shopping.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    fun saveShopping(item: ShoppingItem) = viewModelScope.launch { repo.saveShopping(item) }
+    fun deleteShopping(item: ShoppingItem) = viewModelScope.launch { repo.deleteShopping(item) }
+    val customProducts: StateFlow<List<CustomProduct>> = repo.customProducts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    fun saveCustomProduct(p: CustomProduct) = viewModelScope.launch { repo.saveCustomProduct(p) }
+    fun deleteCustomProduct(p: CustomProduct) = viewModelScope.launch { repo.deleteCustomProduct(p) }
+    fun clearBought() = viewModelScope.launch { repo.clearBought() }
 
     fun seedDemo() = viewModelScope.launch { repo.seedDemo() }
 

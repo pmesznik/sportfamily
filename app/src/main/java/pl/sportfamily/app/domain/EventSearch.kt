@@ -26,7 +26,7 @@ object EventSearch {
     /** Ile dni wstecz i w przód przeszukujemy. */
     const val RANGE_DAYS = 365L
 
-    private fun norm(s: String): String =
+    internal fun norm(s: String): String =
         Normalizer.normalize(s.lowercase().replace('ł', 'l'), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
 
     fun matchesFilter(e: pl.sportfamily.app.data.EventEntity, f: SearchFilter): Boolean = when (f) {

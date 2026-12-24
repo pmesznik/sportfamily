@@ -176,6 +176,7 @@ private fun App(vm: MainViewModel = viewModel()) {
 
     var childRequest by rememberSaveable { mutableStateOf(false) }
     var taskRequest by rememberSaveable { mutableStateOf(false) }
+    var shopping by rememberSaveable { mutableStateOf(false) }
 
     val d = data
     if (d == null) {
@@ -274,7 +275,7 @@ private fun App(vm: MainViewModel = viewModel()) {
                     icon = { SfIcon(AppIcons.dodaj, null) }, text = { Text("Dodaj") },
                     modifier = Modifier.pressScale(0.92f), containerColor = Sf.colors.accent, contentColor = Sf.colors.onAccent,
                 )
-                "tasks" -> ExtendedFloatingActionButton(
+                "tasks" -> if (!shopping) ExtendedFloatingActionButton(
                     onClick = { taskRequest = true }, icon = { SfIcon(AppIcons.dodaj, null) }, text = { Text("Zadanie") },
                     modifier = Modifier.pressScale(0.92f), containerColor = Sf.colors.accent, contentColor = Sf.colors.onAccent,
                 )
@@ -294,7 +295,7 @@ private fun App(vm: MainViewModel = viewModel()) {
                     onSeedDemo = vm::seedDemo,
                     onAddChild = { go("children"); childRequest = true },
                     onOpenCalendar = { go("calendar") },
-                    onOpenTasks = { go("tasks") },
+                    onOpenTasks = { shopping = false; go("tasks") },
                 )
             }
             composable("calendar") {
@@ -330,10 +331,16 @@ private fun App(vm: MainViewModel = viewModel()) {
                 )
             }
             composable("tasks") {
-                TasksScreen(
+                if (shopping) pl.sportfamily.app.ui.tasks.ShoppingScreen(
+                    items = vm.shopping.collectAsState().value, custom = vm.customProducts.collectAsState().value, contentPadding = pad,
+                    onShowTasks = { shopping = false },
+                    onSave = vm::saveShopping, onDelete = vm::deleteShopping, onClearBought = vm::clearBought,
+                    onSaveProduct = vm::saveCustomProduct, onDeleteProduct = vm::deleteCustomProduct,
+                ) else TasksScreen(
                     data = d, today = today, contentPadding = pad,
                     addRequest = taskRequest, onAddRequestHandled = { taskRequest = false },
                     onToggle = vm::toggleTask, onSave = vm::saveTask, onDelete = vm::deleteTask,
+                    onShowShopping = { shopping = true },
                 )
             }
             composable("more") {
