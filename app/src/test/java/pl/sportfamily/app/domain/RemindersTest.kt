@@ -10,8 +10,11 @@ import pl.sportfamily.app.data.ChecklistItem
 import pl.sportfamily.app.data.Child
 import pl.sportfamily.app.data.EventChild
 import pl.sportfamily.app.data.EventEntity
+import pl.sportfamily.app.data.HiddenKind
+import pl.sportfamily.app.data.HiddenLesson
 import pl.sportfamily.app.data.Person
 import pl.sportfamily.app.data.SchoolKind
+import pl.sportfamily.app.librus.LibrusLessonChange
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -69,7 +72,7 @@ class RemindersTest {
     @Test fun allDayTestGetsMorningReminder() {
         val test = EventEntity(id = 4, title = "Sprawdzian z matmy", category = Category.SCHOOL, schoolKind = SchoolKind.TEST,
             startDay = day.toEpochDay(), allDay = true)
-        val all = plan(data(test))
+        val all = plan(data(test), ReminderPrefs(evening = false))
         assertEquals(setOf(ReminderKind.MORNING, ReminderKind.SCHOOL_TASK), all.map { it.kind }.toSet())
         val r = all.single { it.kind == ReminderKind.MORNING }
         assertEquals(at(7), r.at)
@@ -78,11 +81,11 @@ class RemindersTest {
 
     @Test fun packingEveningBeforeOnlyWhenNotPacked() {
         val items = listOf(ChecklistItem(10, 1, "Rakieta"), ChecklistItem(11, 1, "Woda"))
-        val r = plan(data(tennis, items = items), now = at(12, d = day.minusDays(1))).first { it.kind == ReminderKind.PACKING }
+        val r = plan(data(tennis, items = items), ReminderPrefs(evening = false), now = at(12, d = day.minusDays(1))).first { it.kind == ReminderKind.PACKING }
         assertEquals(at(20, d = day.minusDays(1)), r.at)
         assertTrue(r.text.startsWith("Zostało 2 z 2"))
         val packed = listOf(ChecklistCheck(10, day.toEpochDay()), ChecklistCheck(11, day.toEpochDay()))
-        assertTrue(plan(data(tennis, items = items, checks = packed)).none { it.kind == ReminderKind.PACKING })
+        assertTrue(plan(data(tennis, items = items, checks = packed), ReminderPrefs(evening = false), at(12, d = day.minusDays(1))).none { it.kind == ReminderKind.PACKING })
     }
 
     @Test fun dueSkipsShownAndExpired() {
@@ -107,7 +110,7 @@ class RemindersTest {
 
     @Test fun sameDayStayHasNoDepartureReminder() {
         val second = tennis.copy(id = 5, title = "Ogólnorozwojowe", startMinute = m(17, 45), endMinute = m(18, 45))
-        val kinds = plan(data(tennis, second)).map { it.occ.event.id to it.kind }
+        val kinds = plan(data(tennis, second)).map { it.occ!!.event.id to it.kind }
         assertTrue((5L to ReminderKind.DEPARTURE) !in kinds)
         assertTrue((1L to ReminderKind.PICKUP) !in kinds) // zostaje na kolejne zajęcia
         assertTrue((5L to ReminderKind.PICKUP) in kinds)
@@ -132,7 +135,47 @@ class RemindersTest {
     @Test fun librusEntryMovedToOtherCategoryDoesNotBreakReminders() {
         val moved = tennis.copy(id = 3, category = Category.IMPORTANT, schoolKind = null, importTag = pl.sportfamily.app.librus.LibrusCalendar.PREFIX + "x")
         val r = plan(data(tennis, moved))
-        assertTrue(r.any { it.occ.event.id == 1L })
-        assertTrue(r.none { it.kind == ReminderKind.SCHOOL_TASK })
+        assertTrue(r.any { it.occ!!.event.id == 1L })
+        assertTrue(plan(data(tennis, moved), ReminderPrefs(evening = false)).none { it.kind == ReminderKind.SCHOOL_TASK })
+    }
+
+    @Test fun eveningDigestReplacesSeparateReminders() {
+        val eve = day.minusDays(1)
+        val school = EventEntity(id = 3, title = "Szkoła", category = Category.SCHOOL, schoolKind = SchoolKind.LESSONS,
+            startDay = day.toEpochDay(), startMinute = m(8), endMinute = m(10, 35), repeatDays = Planner.dayBit(day.dayOfWeek),
+            notes = "1. 8:00-8:45 Matematyka\n2. 8:55-9:40 Polski\n3. 9:50-10:35 WF")
+        val quiz = SchoolTasks.newTask(SchoolKind.QUIZ, Lessons.parse(school.notes)[1], day, "lektura").copy(id = 4)
+        val d = data(tennis.copy(pickUpPersonId = null), school, quiz, items = listOf(ChecklistItem(10, 1, "Rakieta"), ChecklistItem(11, 1, "Woda")),
+            checks = listOf(ChecklistCheck(11, day.toEpochDay())))
+        val changes = mapOf(1L to listOf(
+            LibrusLessonChange(day.toString(), 1, LibrusLessonChange.CANCELLED, ""),
+            LibrusLessonChange(day.plusDays(1).toString(), 2, LibrusLessonChange.CANCELLED, ""),
+        ))
+        val r = ReminderPlanner.plan(d, ReminderPrefs(), at(12, d = eve), changes = changes)
+        assertTrue(r.none { it.kind == ReminderKind.PACKING || it.kind == ReminderKind.SCHOOL_TASK })
+        val e = r.single { it.kind == ReminderKind.EVENING }
+        assertEquals(at(20, d = eve), e.at)
+        assertEquals("Jutro, wtorek 17.11", e.title)
+        assertEquals(listOf(
+            "Odwołane: 1. Matematyka (Staś)",
+            "Kartkówka: Polski (Staś): lektura",
+            "Spakuj: Rakieta (Tenis)",
+            "16:00 Tenis (Staś), wyjazd 15:30, wiezie Mama, nikt nie odbiera!",
+            "Lekcje (Staś) 8:55-10:35: Polski, WF",
+        ), e.text.lines())
+        assertTrue(ReminderPlanner.due(r, at(0, 5), emptySet()).none { it.kind == ReminderKind.EVENING }) // po północy "jutro" byłoby nieprawdą
+    }
+
+    @Test fun noDigestWhenTomorrowIsEmpty() {
+        assertTrue(plan(data(tennis), now = at(8)).none { it.kind == ReminderKind.EVENING })
+    }
+
+    @Test fun digestSkipsChangesOfLessonsChildDoesNotAttend() {
+        val school = EventEntity(id = 3, title = "Szkoła", category = Category.SCHOOL, schoolKind = SchoolKind.LESSONS,
+            startDay = day.toEpochDay(), startMinute = m(8), endMinute = m(9, 40), repeatDays = Planner.dayBit(day.dayOfWeek),
+            notes = "1. 8:00-8:45 Religia\n2. 8:55-9:40 Polski")
+        val d = data(school).copy(hiddenLessons = listOf(HiddenLesson(childId = 1, kind = HiddenKind.SUBJECT, subject = "Religia")))
+        val changes = mapOf(1L to listOf(LibrusLessonChange(day.toString(), 1, LibrusLessonChange.CANCELLED, "Religia")))
+        assertEquals(listOf("Lekcje (Staś) 8:55-9:40: Polski"), EveningDigest.lines(d, day, changes))
     }
 }

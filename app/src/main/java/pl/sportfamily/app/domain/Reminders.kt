@@ -16,6 +16,8 @@ data class ReminderPrefs(
     /** Przypomnienie o zajęciach bez dojazdu (np. zajęcia w szkole, online). */
     val start: Boolean = true,
     val startLead: Int = 30,
+    /** Jedno wieczorne powiadomienie "Jutro" (o godzinie [packingHour]) zamiast osobnych o pakowaniu i o kartkówkach. */
+    val evening: Boolean = true,
     /** Wieczorne przypomnienie o pakowaniu rzeczy na jutro. */
     val packing: Boolean = true,
     val packingHour: Int = 20,
@@ -28,7 +30,7 @@ data class ReminderPrefs(
     val me: Long? = null,
 )
 
-enum class ReminderKind { DEPARTURE, PICKUP, START, PACKING, MORNING, SCHOOL_TASK }
+enum class ReminderKind { DEPARTURE, PICKUP, START, PACKING, MORNING, SCHOOL_TASK, EVENING }
 
 /**
  * Jedno przypomnienie. [at] to chwila pokazania, [deadline] to moment, po którym nie ma sensu go pokazywać
@@ -39,7 +41,8 @@ data class Reminder(
     val kind: ReminderKind,
     val at: LocalDateTime,
     val deadline: LocalDateTime,
-    val occ: Occurrence,
+    /** Termin, którego dotyczy; null przy podsumowaniu całego dnia. */
+    val occ: Occurrence?,
     val title: String,
     val text: String,
 )
@@ -48,10 +51,18 @@ object ReminderPlanner {
     private val HM = DateTimeFormatter.ofPattern("H:mm")
 
     /** Wszystkie przypomnienia dla terminów od wczoraj do [days] dni naprzód. */
-    fun plan(data: PlannerData, prefs: ReminderPrefs, now: LocalDateTime, days: Long = 2): List<Reminder> {
+    fun plan(data: PlannerData, prefs: ReminderPrefs, now: LocalDateTime, days: Long = 2,
+             changes: Map<Long, List<pl.sportfamily.app.librus.LibrusLessonChange>> = emptyMap()): List<Reminder> {
         val today = now.toLocalDate()
         val occ = Planner.occurrences(data, today.minusDays(1), today.plusDays(days))
         val out = ArrayList<Reminder>()
+        if (prefs.evening) {
+            val tomorrow = today.plusDays(1)
+            val lines = EveningDigest.lines(data, tomorrow, changes)
+            if (lines.isNotEmpty()) out += Reminder("${ReminderKind.EVENING.name}_${tomorrow.toEpochDay()}", ReminderKind.EVENING,
+                today.atTime(prefs.packingHour, 0), tomorrow.atStartOfDay(), null,
+                "Jutro, " + tomorrow.format(DateTimeFormatter.ofPattern("EEEE d.MM", java.util.Locale.forLanguageTag("pl"))), lines.joinToString("\n"))
+        }
         for (o in occ) {
             if (isLessons(o)) continue // zwykłe lekcje są codziennie, nie przypominamy
             val forMe = { id: Long? -> prefs.me == null || id == prefs.me }
@@ -90,7 +101,7 @@ object ReminderPlanner {
             // Kartkówka, sprawdzian, praca domowa, projekt: wieczorem dzień wcześniej, z zakresem materiału.
             // Wpis z Librusa po zmianie kategorii nie ma już rodzaju szkolnego; wyjścia mają własne przypomnienie niżej.
             val taskKind = o.event.schoolKind
-            if (prefs.schoolTasks && taskKind != null && !o.isOuting && (SchoolTasks.isTask(o.event) || pl.sportfamily.app.librus.LibrusCalendar.isOurs(o.event))) {
+            if (!prefs.evening && prefs.schoolTasks && taskKind != null && !o.isOuting && (SchoolTasks.isTask(o.event) || pl.sportfamily.app.librus.LibrusCalendar.isOurs(o.event))) {
                 val at = o.date.minusDays(1).atTime(prefs.packingHour, 0)
                 val kind = SchoolTasks.label(taskKind).lowercase()
                 val subject = o.event.title.substringAfter(':', o.event.title).trim()
@@ -100,7 +111,7 @@ object ReminderPlanner {
             }
 
             // Wyjście ze szkoły (kino, wycieczka): wieczorem dzień wcześniej, z miejscem i godzinami.
-            if (prefs.schoolTasks && o.isOuting) {
+            if (!prefs.evening && prefs.schoolTasks && o.isOuting) {
                 val at = o.date.minusDays(1).atTime(prefs.packingHour, 0)
                 val whenText = if (o.allDay) "cały dzień" else "${o.start.format(HM)}-${o.end.format(HM)}"
                 out += Reminder(key(o, ReminderKind.SCHOOL_TASK), ReminderKind.SCHOOL_TASK, at, o.start,
@@ -109,7 +120,7 @@ object ReminderPlanner {
             }
 
             // Pakowanie wieczorem dzień wcześniej, gdy lista rzeczy nie jest jeszcze odhaczona.
-            if (prefs.packing && o.checklist.isNotEmpty() && o.checklistDone < o.checklist.size) {
+            if (!prefs.evening && prefs.packing && o.checklist.isNotEmpty() && o.checklistDone < o.checklist.size) {
                 val at = o.date.minusDays(1).atTime(prefs.packingHour, 0)
                 val left = o.checklist.filter { it.id !in o.checkedIds }
                 out += Reminder(key(o, ReminderKind.PACKING), ReminderKind.PACKING, at, o.start,

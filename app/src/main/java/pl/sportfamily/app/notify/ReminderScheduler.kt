@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import pl.sportfamily.app.SportFamilyApp
 import pl.sportfamily.app.domain.Planner
 import pl.sportfamily.app.domain.ReminderPlanner
+import pl.sportfamily.app.librus.LibrusStore
 import pl.sportfamily.app.ui.theme.SchoolSettings
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -37,7 +38,9 @@ object ReminderScheduler {
         val prefs = ReminderSettings.load(app)
         val now = LocalDateTime.now()
 
-        val all = ReminderPlanner.plan(data, prefs, now)
+        val changes = if (!prefs.evening) emptyMap() else
+            data.children.associate { it.id to LibrusStore.load(app, it.id)?.data?.changes.orEmpty() }
+        val all = ReminderPlanner.plan(data, prefs, now, changes = changes)
         val due = ReminderPlanner.due(all, now.plusSeconds(30), ReminderSettings.shown(app).keys)
         due.forEach { Notifier.show(app, it) }
         ReminderSettings.markShown(app, due.map { it.key }, now.toLocalDate().toEpochDay())
