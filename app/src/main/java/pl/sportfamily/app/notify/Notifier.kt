@@ -26,6 +26,8 @@ object Notifier {
 
     const val EXTRA_EVENT = "open_event"
     const val EXTRA_DAY = "open_day"
+    /** Zamiast id wydarzenia: otwórz kalendarz na podanym dniu. */
+    const val WHOLE_DAY = 0L
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -41,8 +43,8 @@ object Notifier {
                 NotificationChannel(CH_LIBRUS, "Nowości z Librusa", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Nowe sprawdziany, zadania, terminy i oceny"
                 },
-                NotificationChannel(CH_PACKING, "Pakowanie", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Wieczorem: co spakować na jutro"
+                NotificationChannel(CH_PACKING, "Jutro i pakowanie", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Wieczorem: plan na jutro i co spakować"
                 },
             )
         )
@@ -110,7 +112,7 @@ object Notifier {
         val id = r.key.hashCode()
         val channel = when (r.kind) {
             ReminderKind.DEPARTURE, ReminderKind.PICKUP -> CH_TRAVEL
-            ReminderKind.PACKING -> CH_PACKING
+            ReminderKind.PACKING, ReminderKind.EVENING -> CH_PACKING
             else -> CH_EVENTS
         }
         val small = when (r.kind) {
@@ -122,15 +124,19 @@ object Notifier {
             .setSmallIcon(small)
             .setColor(0xFFFF6A1F.toInt())
             .setContentTitle(r.title)
-            .setContentText(r.text)
+            .setContentText(r.text.substringBefore('\n'))
             .setStyle(NotificationCompat.BigTextStyle().bigText(r.text))
-            .setContentIntent(openEventIntent(context, o.event.id, o.date.toEpochDay(), id))
+            .setContentIntent(openEventIntent(context, o?.event?.id ?: WHOLE_DAY, (o?.date ?: r.deadline.toLocalDate()).toEpochDay(), id))
             .setAutoCancel(true)
             .setCategory(if (channel == CH_TRAVEL) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_EVENT)
             .setPriority(if (channel == CH_TRAVEL) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             // Znika samo, gdy przestaje być aktualne (start zajęć, koniec odbioru).
             .setTimeoutAfter(java.time.Duration.between(java.time.LocalDateTime.now(), r.deadline).toMillis().coerceAtLeast(60_000))
 
+        if (o == null) {
+            runCatching { NotificationManagerCompat.from(context).notify(id, b.build()) }
+            return
+        }
         // Nawigacja do miejsca zajęć przy wyjazdach i odbiorach.
         val place = o.event.address.ifBlank { o.event.placeName }
         if ((r.kind == ReminderKind.DEPARTURE || r.kind == ReminderKind.PICKUP) && place.isNotBlank()) {

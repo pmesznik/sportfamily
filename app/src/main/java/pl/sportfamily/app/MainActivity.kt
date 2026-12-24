@@ -87,14 +87,14 @@ import java.time.LocalDate
 // FragmentActivity: potrzebna do systemowego okna odcisku palca.
 class MainActivity : androidx.fragment.app.FragmentActivity() {
     companion object {
-        /** Termin do otwarcia z powiadomienia lub widżetu: (id wydarzenia, dzień). */
+        /** Termin do otwarcia z powiadomienia lub widżetu: (id wydarzenia albo WHOLE_DAY, dzień). */
         val openRequest = kotlinx.coroutines.flow.MutableStateFlow<Pair<Long, Long>?>(null)
     }
 
     private fun readOpenRequest(intent: android.content.Intent?) {
         val id = intent?.getLongExtra(pl.sportfamily.app.notify.Notifier.EXTRA_EVENT, -1L) ?: -1L
         val day = intent?.getLongExtra(pl.sportfamily.app.notify.Notifier.EXTRA_DAY, Long.MIN_VALUE) ?: Long.MIN_VALUE
-        if (id > 0 && day != Long.MIN_VALUE) openRequest.value = id to day
+        if (id >= 0 && day != Long.MIN_VALUE) openRequest.value = id to day
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -156,24 +156,26 @@ private fun App(vm: MainViewModel = viewModel()) {
     val today = now.toLocalDate()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
-    val open by MainActivity.openRequest.collectAsState()
-    LaunchedEffect(open, data != null) {
-        val (id, day) = open ?: return@LaunchedEffect
-        if (data == null) return@LaunchedEffect
-        MainActivity.openRequest.value = null
-        nav.navigate("event/$id/$day") { launchSingleTop = true }
-    }
-    val onTab = Tabs.any { it.route == route }
-
     var calendarDay by rememberSaveable { mutableStateOf(LocalDate.now()) }
-    var childRequest by rememberSaveable { mutableStateOf(false) }
-    var taskRequest by rememberSaveable { mutableStateOf(false) }
-
     fun go(r: String) = nav.navigate(r) {
         popUpTo("today") { saveState = true }
         launchSingleTop = true
         restoreState = true
     }
+    val open by MainActivity.openRequest.collectAsState()
+    LaunchedEffect(open, data != null) {
+        val (id, day) = open ?: return@LaunchedEffect
+        if (data == null) return@LaunchedEffect
+        MainActivity.openRequest.value = null
+        if (id == pl.sportfamily.app.notify.Notifier.WHOLE_DAY) {
+            calendarDay = LocalDate.ofEpochDay(day)
+            go("calendar")
+        } else nav.navigate("event/$id/$day") { launchSingleTop = true }
+    }
+    val onTab = Tabs.any { it.route == route }
+
+    var childRequest by rememberSaveable { mutableStateOf(false) }
+    var taskRequest by rememberSaveable { mutableStateOf(false) }
 
     val d = data
     if (d == null) {

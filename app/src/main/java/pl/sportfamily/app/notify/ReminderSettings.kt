@@ -19,6 +19,8 @@ object ReminderSettings {
             travelLead = p.getInt("travelLead", d.travelLead),
             start = p.getBoolean("start", d.start),
             startLead = p.getInt("startLead", d.startLead),
+            // Kto wcześniej wyłączył oba wieczorne przypomnienia, nie dostaje nowego bez włączenia.
+            evening = p.getBoolean("evening", p.getBoolean("packing", d.packing) || p.getBoolean("schoolTasks", d.schoolTasks)),
             packing = p.getBoolean("packing", d.packing),
             packingHour = p.getInt("packingHour", d.packingHour),
             morning = p.getBoolean("morning", d.morning),
@@ -35,6 +37,7 @@ object ReminderSettings {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("travel", v.travel).putInt("travelLead", v.travelLead)
             .putBoolean("start", v.start).putInt("startLead", v.startLead)
+            .putBoolean("evening", v.evening)
             .putBoolean("packing", v.packing).putInt("packingHour", v.packingHour)
             .putBoolean("morning", v.morning).putInt("morningHour", v.morningHour)
             .putBoolean("schoolTasks", v.schoolTasks)

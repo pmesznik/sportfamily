@@ -89,10 +89,12 @@ fun RemindersSection(persons: List<Person>) {
             ToggleRow("Zajęcia bez dojazdu", "Np. zajęcia w szkole albo online", prefs.start) { save(prefs.copy(start = it)) }
             if (prefs.start) Choices(listOf(15, 30, 60), prefs.startLead, { "$it min przed" }) { save(prefs.copy(startLead = it)) }
 
-            ToggleRow("Pakowanie na jutro", "Wieczorem, gdy lista rzeczy nie jest odhaczona", prefs.packing) { save(prefs.copy(packing = it)) }
-            if (prefs.packing) Choices(listOf(19, 20, 21), prefs.packingHour, { "o $it:00" }) { save(prefs.copy(packingHour = it)) }
+            ToggleRow("Wieczorem: jutro", "Jedno powiadomienie: lekcje i zmiany w planie, kartkówki, co spakować, kto wiezie", prefs.evening) { save(prefs.copy(evening = it)) }
+            // Podsumowanie zastępuje osobne wieczorne przypomnienia; po wyłączeniu wracają ich przełączniki.
+            if (!prefs.evening) ToggleRow("Pakowanie na jutro", "Wieczorem, gdy lista rzeczy nie jest odhaczona", prefs.packing) { save(prefs.copy(packing = it)) }
+            if (prefs.evening || prefs.packing) Choices(listOf(19, 20, 21), prefs.packingHour, { "o $it:00" }) { save(prefs.copy(packingHour = it)) }
 
-            ToggleRow("Kartkówki i sprawdziany", "Wieczorem dzień wcześniej (o godzinie pakowania), z zakresem materiału", prefs.schoolTasks) { save(prefs.copy(schoolTasks = it)) }
+            if (!prefs.evening) ToggleRow("Kartkówki i sprawdziany", "Wieczorem dzień wcześniej (o godzinie pakowania), z zakresem materiału", prefs.schoolTasks) { save(prefs.copy(schoolTasks = it)) }
 
             ToggleRow("Rano: terminy całodniowe", "Sprawdziany, wycieczki, strój galowy", prefs.morning) { save(prefs.copy(morning = it)) }
             if (prefs.morning) Choices(listOf(6, 7, 8), prefs.morningHour, { "o $it:00" }) { save(prefs.copy(morningHour = it)) }

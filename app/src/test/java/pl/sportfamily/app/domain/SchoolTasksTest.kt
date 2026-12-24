@@ -63,7 +63,7 @@ class SchoolTasksTest {
     @Test fun reminderEveningBeforeWithScope() {
         val quiz = SchoolTasks.newTask(SchoolKind.QUIZ, math, day, "ułamki").copy(id = 30)
         val data = PlannerData(children = listOf(kid), events = listOf(quiz), eventChildren = listOf(EventChild(30, 1)))
-        val r = ReminderPlanner.plan(data, ReminderPrefs(), day.minusDays(1).atTime(12, 0))
+        val r = ReminderPlanner.plan(data, ReminderPrefs(evening = false), day.minusDays(1).atTime(12, 0))
         val prep = r.single { it.kind == ReminderKind.SCHOOL_TASK }
         assertEquals(day.minusDays(1).atTime(20, 0), prep.at)
         assertEquals("Jutro kartkówka: Matematyka (Staś)", prep.title)
